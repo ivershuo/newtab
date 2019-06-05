@@ -1,0 +1,17 @@
+{
+  "name" : {
+    "message" : "新標簽頁"
+  },
+  "description" : {
+    "message" : "一個空的新標簽頁"
+  },
+  "appearance" : {
+    "message" : "外觀"
+  },
+  "light" : {
+    "message" : "淺色"
+  },
+  "dark" : {
+    "message" : "深色"
+  }
+}

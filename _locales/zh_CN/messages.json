@@ -1,8 +1,17 @@
 {
-   "description": {
-      "message": "空白标签页面"
-   },
-   "name": {
-      "message": "新标签页"
-   }
+  "name" : {
+    "message" : "新标签页"
+  },
+  "description" : {
+    "message" : "一个空的新标签页"
+  },
+  "appearance" : {
+    "message" : "外观"
+  },
+  "light" : {
+    "message" : "浅色"
+  },
+  "dark" : {
+    "message" : "深色"
+  }
 }

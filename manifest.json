@@ -1,13 +1,15 @@
 {
-   "chrome_url_overrides": {
-      "newtab": "blank.html"
-   },
+   "manifest_version": 2,
+   "name": "__MSG_name__",
+   "version": "2.0.0",
+ 
    "default_locale": "zh_CN",
    "description": "__MSG_description__",
    "icons": {
-      "128": "white.png"
+    "128": "white.png"
    },
-   "manifest_version": 2,
-   "name": "__MSG_name__",
-   "version": "0.0.1"
+ 
+   "chrome_url_overrides" : {
+    "newtab" : "newtab.html"
+   }
 }

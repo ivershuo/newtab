@@ -1,8 +1,17 @@
 {
-   "description": {
-      "message": "new blank page"
-   },
-   "name": {
-      "message": "New Tab"
-   }
+  "name" : {
+    "message" : "New Tab"
+  },
+  "description" : {
+    "message" : "new blank page"
+  },
+  "appearance" : {
+    "message" : "Appearance"
+  },
+  "light" : {
+    "message" : "Light"
+  },
+  "dark" : {
+    "message" : "Dark"
+  }
 }
