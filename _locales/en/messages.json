@@ -3,7 +3,16 @@
     "message" : "New Tab"
   },
   "description" : {
-    "message" : "new blank page"
+    "message" : "A minimal new tab page with web search"
+  },
+  "search_language" : {
+    "message" : "en"
+  },
+  "search_label" : {
+    "message" : "Search the web"
+  },
+  "search_error" : {
+    "message" : "Couldn't start the search. Try again."
   },
   "appearance" : {
     "message" : "Appearance"

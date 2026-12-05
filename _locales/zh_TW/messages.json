@@ -3,7 +3,16 @@
     "message" : "新標簽頁"
   },
   "description" : {
-    "message" : "一個空的新標簽頁"
+    "message" : "可搜尋網頁的簡潔新標籤頁"
+  },
+  "search_language" : {
+    "message" : "zh-TW"
+  },
+  "search_label" : {
+    "message" : "搜尋網頁"
+  },
+  "search_error" : {
+    "message" : "無法開始搜尋，請再試一次。"
   },
   "appearance" : {
     "message" : "外觀"

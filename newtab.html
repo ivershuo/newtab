@@ -1,23 +1,104 @@
-<!doctype html>
-<html>
-	<head>
-		<meta charset="utf-8">
-		<title>New Tab</title>
-		<script src="newtab.js"></script>
-		<style>
-			html {
-				height: 100%;
-			}
-			html.dark {
-				background-color: #333639;
-			}
-			@media (prefers-color-scheme: dark) {
-				html {
-					background-color: #333639;
-				}
-			}
-		</style>
-	</head>
-	<body>
-	</body>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>New Tab</title>
+  <link rel="icon" type="image/gif" href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
+  <script src="newtab.js" defer></script>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --page-background: #ffffff;
+      --field-background: #f8fafc;
+      --field-border: #8795a8;
+      --text: #202d40;
+      --placeholder: #52647c;
+      --focus: #315f9e;
+      --error: #a3332f;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --page-background: rgb(51, 60, 77);
+        --field-background: #707788;
+        --field-border: #838c9f;
+        --field-text: #ffffff;
+        --text: #f1f5fc;
+        --placeholder: var(--field-text);
+        --focus: #b0c6fa;
+        --error: #ffbbb3;
+      }
+
+      input::selection {
+        background: #29457a;
+        color: var(--text);
+      }
+    }
+
+    body {
+      margin: 0;
+      background: var(--page-background);
+      color: var(--text);
+      font: 1rem/1.45 system-ui, sans-serif;
+    }
+
+    main {
+      inline-size: min(34rem, calc(100% - 2rem));
+      margin-inline: auto;
+      padding-block: clamp(2rem, 24vh, 15rem) 2rem;
+    }
+
+    h1 {
+      margin: 0 0 1.5rem;
+      color: #ffffff;
+      font-size: clamp(2.5rem, 6vw, 3.5rem);
+      font-weight: 650;
+      letter-spacing: -0.03em;
+      line-height: 1.12;
+      text-align: center;
+    }
+
+    @media (prefers-color-scheme: light) and (forced-colors: none) {
+      h1 {
+        -webkit-text-stroke: 2px #52647c;
+        paint-order: stroke fill;
+      }
+    }
+
+    input {
+      box-sizing: border-box;
+      inline-size: 100%;
+      min-block-size: 3.25rem;
+      padding-inline: 1.25rem;
+      border: 1px solid var(--field-border);
+      border-radius: 999px;
+      background: var(--field-background);
+      color: var(--field-text, var(--text));
+      font: inherit;
+    }
+
+    input::placeholder { color: var(--placeholder); }
+
+    input:focus {
+      outline: 2px solid var(--focus);
+      outline-offset: 3px;
+    }
+
+    #search-status {
+      margin: 0.625rem 0 0;
+      color: var(--error);
+      font-size: 0.875rem;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1 lang="en">Hello There</h1>
+    <form id="search-form" role="search">
+      <input id="search-input" type="search" aria-label="Search the web" placeholder="Search the web" autocomplete="off" enterkeyhint="search">
+    </form>
+    <p id="search-status" role="status"></p>
+  </main>
+</body>
 </html>

@@ -3,7 +3,16 @@
     "message" : "新标签页"
   },
   "description" : {
-    "message" : "一个空的新标签页"
+    "message" : "带网页搜索的简洁新标签页"
+  },
+  "search_language" : {
+    "message" : "zh-CN"
+  },
+  "search_label" : {
+    "message" : "搜索网页"
+  },
+  "search_error" : {
+    "message" : "无法发起搜索，请重试。"
   },
   "appearance" : {
     "message" : "外观"
