@@ -1,26 +1,134 @@
 {
-  "name" : {
-    "message" : "New Tab"
+  "name": {
+    "message": "New Tab"
   },
-  "description" : {
-    "message" : "A minimal new tab page with web search"
+  "description": {
+    "message": "A minimal new tab page with web search"
   },
-  "search_language" : {
-    "message" : "en"
+  "search_language": {
+    "message": "en"
   },
-  "search_label" : {
-    "message" : "Search the web"
+  "search_label": {
+    "message": "Search the web"
   },
-  "search_error" : {
-    "message" : "Couldn't start the search. Try again."
+  "search_error": {
+    "message": "Couldn't start the search. Try again."
   },
-  "appearance" : {
-    "message" : "Appearance"
+  "default_greeting": {
+    "message": "Hello There"
   },
-  "light" : {
-    "message" : "Light"
+  "customize": {
+    "message": "Customize"
   },
-  "dark" : {
-    "message" : "Dark"
+  "customize_title": {
+    "message": "Customize New Tab"
+  },
+  "close": {
+    "message": "Close"
+  },
+  "appearance": {
+    "message": "Appearance"
+  },
+  "light": {
+    "message": "Light"
+  },
+  "dark": {
+    "message": "Dark"
+  },
+  "device": {
+    "message": "Device"
+  },
+  "theme_color": {
+    "message": "Theme color"
+  },
+  "custom_color": {
+    "message": "Custom color"
+  },
+  "color_picker": {
+    "message": "Color picker"
+  },
+  "hue_slider": {
+    "message": "Hue"
+  },
+  "hex_color": {
+    "message": "Hex color"
+  },
+  "background": {
+    "message": "Background"
+  },
+  "choose_image": {
+    "message": "Choose image"
+  },
+  "change_image": {
+    "message": "Change image"
+  },
+  "remove_image": {
+    "message": "Remove"
+  },
+  "background_hint": {
+    "message": "PNG, JPG, WebP, or GIF"
+  },
+  "background_dim": {
+    "message": "Background overlay"
+  },
+  "background_error": {
+    "message": "Couldn't load that image. Please choose a valid image file."
+  },
+  "greeting": {
+    "message": "Greeting"
+  },
+  "greeting_placeholder": {
+    "message": "Leave blank to hide"
+  },
+  "reset": {
+    "message": "Reset"
+  },
+  "reset_all": {
+    "message": "Reset to defaults"
+  },
+  "theme_default_blue": {
+    "message": "Classic Blue"
+  },
+  "theme_grey": {
+    "message": "Grey"
+  },
+  "theme_blue": {
+    "message": "Blue"
+  },
+  "theme_slate": {
+    "message": "Cool Grey"
+  },
+  "theme_mist": {
+    "message": "Sage Mist"
+  },
+  "theme_teal": {
+    "message": "Teal"
+  },
+  "theme_green": {
+    "message": "Green"
+  },
+  "theme_olive": {
+    "message": "Olive"
+  },
+  "theme_yellow": {
+    "message": "Yellow"
+  },
+  "theme_orange": {
+    "message": "Orange"
+  },
+  "theme_brown": {
+    "message": "Warm Brown"
+  },
+  "theme_red": {
+    "message": "Crimson"
+  },
+  "theme_rose": {
+    "message": "Dusty Rose"
+  },
+  "theme_pink": {
+    "message": "Pink"
+  },
+  "theme_purple": {
+    "message": "Purple"
   }
 }

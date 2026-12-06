@@ -1,26 +1,134 @@
 {
-  "name" : {
-    "message" : "新标签页"
+  "name": {
+    "message": "新标签页"
   },
-  "description" : {
-    "message" : "带网页搜索的简洁新标签页"
+  "description": {
+    "message": "带网页搜索的简洁新标签页"
   },
-  "search_language" : {
-    "message" : "zh-CN"
+  "search_language": {
+    "message": "zh-CN"
   },
-  "search_label" : {
-    "message" : "搜索网页"
+  "search_label": {
+    "message": "搜索网页"
   },
-  "search_error" : {
-    "message" : "无法发起搜索，请重试。"
+  "search_error": {
+    "message": "无法发起搜索，请重试。"
   },
-  "appearance" : {
-    "message" : "外观"
+  "default_greeting": {
+    "message": "Hello There"
   },
-  "light" : {
-    "message" : "浅色"
+  "customize": {
+    "message": "自定义"
   },
-  "dark" : {
-    "message" : "深色"
+  "customize_title": {
+    "message": "自定义新标签页"
+  },
+  "close": {
+    "message": "关闭"
+  },
+  "appearance": {
+    "message": "外观"
+  },
+  "light": {
+    "message": "浅色"
+  },
+  "dark": {
+    "message": "深色"
+  },
+  "device": {
+    "message": "设备"
+  },
+  "theme_color": {
+    "message": "主题颜色"
+  },
+  "custom_color": {
+    "message": "自定义颜色"
+  },
+  "color_picker": {
+    "message": "颜色选择器"
+  },
+  "hue_slider": {
+    "message": "色相"
+  },
+  "hex_color": {
+    "message": "十六进制颜色"
+  },
+  "background": {
+    "message": "背景图片"
+  },
+  "choose_image": {
+    "message": "选择图片"
+  },
+  "change_image": {
+    "message": "更换图片"
+  },
+  "remove_image": {
+    "message": "移除"
+  },
+  "background_hint": {
+    "message": "支持 PNG、JPG、WebP 或 GIF"
+  },
+  "background_dim": {
+    "message": "背景遮罩"
+  },
+  "background_error": {
+    "message": "无法加载该图片，请选择有效的图片文件。"
+  },
+  "greeting": {
+    "message": "标题文字"
+  },
+  "greeting_placeholder": {
+    "message": "留空则隐藏标题"
+  },
+  "reset": {
+    "message": "恢复默认"
+  },
+  "reset_all": {
+    "message": "全部恢复默认"
+  },
+  "theme_default_blue": {
+    "message": "经典蓝"
+  },
+  "theme_grey": {
+    "message": "经典灰"
+  },
+  "theme_blue": {
+    "message": "晴空蓝"
+  },
+  "theme_slate": {
+    "message": "雾霾蓝灰"
+  },
+  "theme_mist": {
+    "message": "青灰"
+  },
+  "theme_teal": {
+    "message": "碧青"
+  },
+  "theme_green": {
+    "message": "森绿"
+  },
+  "theme_olive": {
+    "message": "苔绿"
+  },
+  "theme_yellow": {
+    "message": "姜黄"
+  },
+  "theme_orange": {
+    "message": "琥珀橙"
+  },
+  "theme_brown": {
+    "message": "暖棕"
+  },
+  "theme_red": {
+    "message": "绯红"
+  },
+  "theme_rose": {
+    "message": "烟粉"
+  },
+  "theme_pink": {
+    "message": "梅紫"
+  },
+  "theme_purple": {
+    "message": "薰衣草紫"
   }
 }
