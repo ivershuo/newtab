@@ -1,0 +1,44 @@
+# Privacy Policy for New Tab
+
+Last updated: December 6, 2026
+
+## Overview
+
+New Tab is designed to work completely locally in your browser. We do not collect, sell, share, or transmit any personal information, browsing history, or usage analytics.
+
+## Data Stored Locally on Your Device
+
+All customization data is stored exclusively on your device and never leaves your browser:
+
+- **Extension preferences**: Your appearance mode (Light, Dark, or Device), selected theme color or custom hex color, greeting visibility and custom greeting text, search box visibility, selected search provider, custom search URL template, and background overlay level are stored locally in `chrome.storage.local` (with a lightweight local cache in `localStorage` to apply your theme immediately before first paint).
+- **Custom background image**: If you select a local image file as your background, it is stored locally in your browser's IndexedDB. The image is never uploaded to any external server.
+
+## Search Queries
+
+New Tab does not log, store, or track what you search.
+
+- When using **Chrome default**, your search text is passed directly to Chrome's built-in `chrome.search` API to open your browser's configured default search engine.
+- When using another built-in search engine (such as Google, Bing, Baidu, DuckDuckGo, Yahoo, Yandex, Perplexity, or Kagi) or a custom search URL you configured, the extension navigates the tab directly to that provider's URL with your query.
+
+Once you navigate to a search provider, your search is governed by that provider's own privacy policy.
+
+## Third-Party Services, Analytics, and Data Sharing
+
+- This extension does not use cookies, telemetry, analytics, crash reporting, or advertising services.
+- This extension does not make background network requests and does not share any data with third parties.
+
+## Data Retention and Deletion
+
+Your settings and custom background image stay on your device for as long as you keep them. You can delete them at any time by:
+
+- Clicking **Remove** in the Background section to delete your stored background image.
+- Clicking **Reset to defaults** in the customization panel to restore all default settings and clear stored media.
+- Uninstalling the extension from `chrome://extensions`, which permanently removes all locally stored extension data.
+
+## Changes to This Policy
+
+If the extension's privacy practices change in a future update, this policy will be revised and the "Last updated" date at the top will be updated accordingly.
+
+## Contact
+
+If you have any questions about this Privacy Policy, you can open an issue at [https://github.com/ivershuo/newtab/issues](https://github.com/ivershuo/newtab/issues).

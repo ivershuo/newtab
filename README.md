@@ -26,6 +26,10 @@ A clean, minimal Manifest V3 Chrome New Tab extension with customizable themes, 
 - `search` — Performs searches using Chrome's configured default search engine.
 - `storage` — Saves your appearance, greeting, and search preferences locally and keeps open New Tab pages in sync.
 
+## Privacy
+
+All preferences and custom background images stay locally on your device. See the [Privacy Policy](PRIVACY.md) for details.
+
 ## License
 
 [MIT](LICENSE)
