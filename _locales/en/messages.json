@@ -77,8 +77,67 @@
   "greeting": {
     "message": "Greeting"
   },
+  "show_greeting": {
+    "message": "Show greeting"
+  },
   "greeting_placeholder": {
-    "message": "Leave blank to hide"
+    "message": "Enter greeting text"
+  },
+  "search_section": {
+    "message": "Search"
+  },
+  "show_search": {
+    "message": "Show search box"
+  },
+  "search_engine": {
+    "message": "Search engine"
+  },
+  "search_with": {
+    "message": "Search $ENGINE$",
+    "placeholders": {
+      "engine": {
+        "content": "$1"
+      }
+    }
+  },
+  "custom_search_url": {
+    "message": "Search URL"
+  },
+  "custom_search_hint": {
+    "message": "Use %s where the search query goes"
+  },
+  "custom_search_error": {
+    "message": "Enter a valid http(s) URL containing %s."
+  },
+  "engine_chrome_default": {
+    "message": "Chrome default"
+  },
+  "engine_google": {
+    "message": "Google"
+  },
+  "engine_bing": {
+    "message": "Bing"
+  },
+  "engine_baidu": {
+    "message": "Baidu"
+  },
+  "engine_duckduckgo": {
+    "message": "DuckDuckGo"
+  },
+  "engine_yahoo": {
+    "message": "Yahoo"
+  },
+  "engine_yandex": {
+    "message": "Yandex"
+  },
+  "engine_perplexity": {
+    "message": "Perplexity"
+  },
+  "engine_kagi": {
+    "message": "Kagi"
+  },
+  "engine_custom": {
+    "message": "Custom URL"
   },
   "reset": {
     "message": "Reset"

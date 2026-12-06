@@ -2,11 +2,78 @@
   const CACHE_KEY = 'newtab_settings_v1';
   const DEFAULT_GREETING = 'Hello There';
 
+  const SEARCH_ENGINES = [
+    {
+      id: 'chrome_default',
+      nameKey: 'engine_chrome_default',
+      fallbackName: 'Chrome default',
+      urlTemplate: null,
+    },
+    {
+      id: 'google',
+      nameKey: 'engine_google',
+      fallbackName: 'Google',
+      urlTemplate: 'https://www.google.com/search?q=%s',
+    },
+    {
+      id: 'bing',
+      nameKey: 'engine_bing',
+      fallbackName: 'Bing',
+      urlTemplate: 'https://www.bing.com/search?q=%s',
+    },
+    {
+      id: 'baidu',
+      nameKey: 'engine_baidu',
+      fallbackName: 'Baidu',
+      urlTemplate: 'https://www.baidu.com/s?wd=%s',
+    },
+    {
+      id: 'duckduckgo',
+      nameKey: 'engine_duckduckgo',
+      fallbackName: 'DuckDuckGo',
+      urlTemplate: 'https://duckduckgo.com/?q=%s',
+    },
+    {
+      id: 'yahoo',
+      nameKey: 'engine_yahoo',
+      fallbackName: 'Yahoo',
+      urlTemplate: 'https://search.yahoo.com/search?p=%s',
+    },
+    {
+      id: 'yandex',
+      nameKey: 'engine_yandex',
+      fallbackName: 'Yandex',
+      urlTemplate: 'https://yandex.com/search/?text=%s',
+    },
+    {
+      id: 'perplexity',
+      nameKey: 'engine_perplexity',
+      fallbackName: 'Perplexity',
+      urlTemplate: 'https://www.perplexity.ai/search?q=%s',
+    },
+    {
+      id: 'kagi',
+      nameKey: 'engine_kagi',
+      fallbackName: 'Kagi',
+      urlTemplate: 'https://kagi.com/search?q=%s',
+    },
+    {
+      id: 'custom',
+      nameKey: 'engine_custom',
+      fallbackName: 'Custom URL',
+      urlTemplate: '',
+    },
+  ];
+
   const DEFAULT_SETTINGS = Object.freeze({
     mode: 'device', // 'light' | 'dark' | 'device'
     themeId: 'blue', // preset id or 'custom'
     customColor: '#1a73e8',
+    showGreeting: true,
     greeting: DEFAULT_GREETING,
+    showSearch: true,
+    searchEngine: 'chrome_default',
+    customSearchUrl: '',
     hasBackground: false,
     backgroundDim: 24, // 0..65 (%)
     backgroundUpdatedAt: 0,
@@ -976,8 +1043,16 @@
       merged.themeId = DEFAULT_SETTINGS.themeId;
     }
     merged.customColor = normalizeHex(merged.customColor);
+    merged.showGreeting = merged.showGreeting !== false;
     if (typeof merged.greeting !== 'string') {
       merged.greeting = DEFAULT_GREETING;
+    }
+    merged.showSearch = merged.showSearch !== false;
+    if (!SEARCH_ENGINES.some(engine => engine.id === merged.searchEngine)) {
+      merged.searchEngine = DEFAULT_SETTINGS.searchEngine;
+    }
+    if (typeof merged.customSearchUrl !== 'string') {
+      merged.customSearchUrl = '';
     }
     merged.hasBackground = Boolean(merged.hasBackground);
     merged.backgroundDim = clamp(Number(merged.backgroundDim) || 0, 0, 65);
@@ -1024,7 +1099,9 @@
     }
 
     root.dataset.hasBg = settings.hasBackground ? 'true' : 'false';
-    root.dataset.greetingHidden = settings.greeting.trim() === '' ? 'true' : 'false';
+    root.dataset.greetingHidden =
+      !settings.showGreeting || settings.greeting.trim() === '' ? 'true' : 'false';
+    root.dataset.searchHidden = settings.showSearch ? 'false' : 'true';
     return settings;
   }
 
@@ -1051,6 +1128,7 @@
     DEFAULT_GREETING,
     DEFAULT_SETTINGS,
     PRESET_THEMES,
+    SEARCH_ENGINES,
     normalizeHex,
     hexToRgb,
     rgbToHsl,

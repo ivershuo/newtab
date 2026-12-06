@@ -34,8 +34,18 @@ const bgDimSlider = document.querySelector('#bg-dim-slider');
 const bgDimValue = document.querySelector('#bg-dim-value');
 const bgError = document.querySelector('#bg-error');
 
+const showGreetingToggle = document.querySelector('#show-greeting-toggle');
+const greetingControls = document.querySelector('#greeting-controls');
 const greetingInput = document.querySelector('#greeting-input');
 const greetingResetBtn = document.querySelector('#greeting-reset-btn');
+
+const showSearchToggle = document.querySelector('#show-search-toggle');
+const searchControls = document.querySelector('#search-controls');
+const searchEngineSelect = document.querySelector('#search-engine-select');
+const customSearchWrap = document.querySelector('#custom-search-wrap');
+const customSearchInput = document.querySelector('#custom-search-input');
+const customSearchError = document.querySelector('#custom-search-error');
+
 const resetAllBtn = document.querySelector('#reset-all-btn');
 
 let currentSettings = THEME.readCachedSettings();
@@ -46,13 +56,20 @@ let persistTimer = null;
 let customTileBtn = null;
 let customDiscEl = null;
 
-function t(key, fallback = '') {
+function t(key, fallback = '', substitutions) {
   try {
-    const msg = globalThis.chrome?.i18n?.getMessage?.(key);
-    return msg || fallback;
+    const msg = globalThis.chrome?.i18n?.getMessage?.(key, substitutions);
+    if (msg) return msg;
   } catch {
-    return fallback;
+    // Fall back to default copy outside extension context.
   }
+  if (Array.isArray(substitutions) && fallback) {
+    return substitutions.reduce(
+      (acc, val, idx) => acc.replaceAll(`$${idx + 1}`, val),
+      fallback
+    );
+  }
+  return fallback;
 }
 
 function applyLocalization() {
@@ -392,20 +409,86 @@ swatchGrid.addEventListener('keydown', event => {
   }
 });
 
-function renderGreeting(greetingText) {
-  const trimmed = greetingText.trim();
-  if (!trimmed) {
+function renderGreeting(settings) {
+  const trimmed = settings.greeting.trim();
+  if (!settings.showGreeting || !trimmed) {
     greetingHeading.hidden = true;
     greetingHeading.textContent = '';
   } else {
     greetingHeading.hidden = false;
-    greetingHeading.textContent = greetingText;
-    if (greetingText === THEME.DEFAULT_GREETING) {
+    greetingHeading.textContent = settings.greeting;
+    if (settings.greeting === THEME.DEFAULT_GREETING) {
       greetingHeading.setAttribute('lang', 'en');
     } else {
       greetingHeading.removeAttribute('lang');
     }
   }
+}
+
+function renderSearchEngineOptions() {
+  searchEngineSelect.innerHTML = '';
+  for (const engine of THEME.SEARCH_ENGINES) {
+    const option = document.createElement('option');
+    option.value = engine.id;
+    option.textContent = t(engine.nameKey, engine.fallbackName);
+    searchEngineSelect.append(option);
+  }
+}
+
+function validateCustomSearchUrl(rawUrl) {
+  const template = (rawUrl || '').trim();
+  if (!template) {
+    return { valid: false, empty: true };
+  }
+  if (!template.includes('%s') && !template.includes('{query}')) {
+    return { valid: false, empty: false };
+  }
+  try {
+    const testUrl = template.replaceAll('%s', 'test').replaceAll('{query}', 'test');
+    const parsed = new URL(testUrl);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      return { valid: false, empty: false };
+    }
+    return { valid: true, template, host: parsed.hostname };
+  } catch {
+    return { valid: false, empty: false };
+  }
+}
+
+function buildSearchTargetUrl(settings, query) {
+  if (settings.searchEngine === 'chrome_default') {
+    return null;
+  }
+
+  const encoded = encodeURIComponent(query);
+  if (settings.searchEngine === 'custom') {
+    const check = validateCustomSearchUrl(settings.customSearchUrl);
+    if (!check.valid) {
+      throw new Error('INVALID_CUSTOM_SEARCH_URL');
+    }
+    return check.template.replaceAll('%s', encoded).replaceAll('{query}', encoded);
+  }
+
+  const engine = THEME.SEARCH_ENGINES.find(item => item.id === settings.searchEngine);
+  if (!engine?.urlTemplate) {
+    return null;
+  }
+  return engine.urlTemplate.replaceAll('%s', encoded);
+}
+
+function getSearchPlaceholder(settings) {
+  const defaultLabel = t('search_label', 'Search the web');
+  if (settings.searchEngine === 'chrome_default') {
+    return defaultLabel;
+  }
+  if (settings.searchEngine === 'custom') {
+    const check = validateCustomSearchUrl(settings.customSearchUrl);
+    return check.valid ? t('search_with', 'Search $1', [check.host]) : defaultLabel;
+  }
+  const engine = THEME.SEARCH_ENGINES.find(item => item.id === settings.searchEngine);
+  if (!engine) return defaultLabel;
+  const engineName = t(engine.nameKey, engine.fallbackName);
+  return t('search_with', 'Search $1', [engineName]);
 }
 
 function syncColorPickerControls(hex) {
@@ -450,11 +533,31 @@ function syncUiFromSettings(settings) {
   syncColorPickerControls(settings.customColor);
 
   // Greeting
-  renderGreeting(settings.greeting);
+  showGreetingToggle.checked = settings.showGreeting;
+  greetingControls.hidden = !settings.showGreeting;
+  renderGreeting(settings);
   if (document.activeElement !== greetingInput) {
     greetingInput.value = settings.greeting;
   }
   greetingResetBtn.disabled = settings.greeting === THEME.DEFAULT_GREETING;
+
+  // Search box & provider
+  showSearchToggle.checked = settings.showSearch;
+  searchForm.hidden = !settings.showSearch;
+  searchStatus.hidden = !settings.showSearch;
+  searchControls.hidden = !settings.showSearch;
+  searchEngineSelect.value = settings.searchEngine;
+  customSearchWrap.hidden = settings.searchEngine !== 'custom';
+  if (document.activeElement !== customSearchInput) {
+    customSearchInput.value = settings.customSearchUrl;
+  }
+  if (settings.searchEngine !== 'custom') {
+    customSearchError.textContent = '';
+  }
+
+  const searchLabel = getSearchPlaceholder(settings);
+  searchInput.placeholder = searchLabel;
+  searchInput.setAttribute('aria-label', searchLabel);
 
   // Background
   syncBackgroundDisplay(settings);
@@ -600,7 +703,11 @@ bgDimSlider.addEventListener('change', () => {
   persistSettings(currentSettings);
 });
 
-// Greeting input handlers
+// Greeting visibility & input handlers
+showGreetingToggle.addEventListener('change', () => {
+  updateSettings({ showGreeting: showGreetingToggle.checked }, { immediate: true });
+});
+
 greetingInput.addEventListener('input', () => {
   updateSettings({ greeting: greetingInput.value }, { immediate: false });
 });
@@ -615,9 +722,49 @@ greetingResetBtn.addEventListener('click', () => {
   greetingInput.focus();
 });
 
+// Search box visibility & engine handlers
+showSearchToggle.addEventListener('change', () => {
+  searchStatus.textContent = '';
+  updateSettings({ showSearch: showSearchToggle.checked }, { immediate: true });
+});
+
+searchEngineSelect.addEventListener('change', () => {
+  searchStatus.textContent = '';
+  customSearchError.textContent = '';
+  updateSettings({ searchEngine: searchEngineSelect.value }, { immediate: true });
+  if (searchEngineSelect.value === 'custom') {
+    customSearchInput.focus();
+  }
+});
+
+customSearchInput.addEventListener('input', () => {
+  const value = customSearchInput.value;
+  const check = validateCustomSearchUrl(value);
+  if (check.valid || check.empty) {
+    customSearchError.textContent = '';
+  }
+  updateSettings({ customSearchUrl: value }, { immediate: false });
+});
+
+customSearchInput.addEventListener('blur', () => {
+  const value = customSearchInput.value.trim();
+  const check = validateCustomSearchUrl(value);
+  if (!check.empty && !check.valid) {
+    customSearchError.textContent = t(
+      'custom_search_error',
+      'Enter a valid http(s) URL containing %s.'
+    );
+  } else {
+    customSearchError.textContent = '';
+  }
+  updateSettings({ customSearchUrl: value }, { immediate: true });
+});
+
 // Reset all handler
 resetAllBtn.addEventListener('click', async () => {
   bgError.textContent = '';
+  customSearchError.textContent = '';
+  searchStatus.textContent = '';
   colorPickerCard.hidden = true;
   try {
     await deleteWallpaperBlob();
@@ -626,6 +773,7 @@ resetAllBtn.addEventListener('click', async () => {
   }
   const defaults = { ...THEME.DEFAULT_SETTINGS };
   greetingInput.value = defaults.greeting;
+  customSearchInput.value = defaults.customSearchUrl;
   updateSettings(defaults, { immediate: true });
 });
 
@@ -690,9 +838,21 @@ searchForm.addEventListener('submit', async event => {
 
   isSearching = true;
   try {
-    await chrome.search.query({ text });
-  } catch {
-    searchStatus.textContent = t('search_error', "Couldn't start the search. Try again.");
+    const targetUrl = buildSearchTargetUrl(currentSettings, text);
+    if (targetUrl) {
+      window.location.assign(targetUrl);
+    } else {
+      await chrome.search.query({ text });
+    }
+  } catch (err) {
+    if (err?.message === 'INVALID_CUSTOM_SEARCH_URL') {
+      searchStatus.textContent = t(
+        'custom_search_error',
+        'Enter a valid http(s) URL containing %s.'
+      );
+    } else {
+      searchStatus.textContent = t('search_error', "Couldn't start the search. Try again.");
+    }
     searchInput.focus();
   } finally {
     isSearching = false;
@@ -725,6 +885,7 @@ window.addEventListener('pagehide', revokeBgUrl);
 async function init() {
   applyLocalization();
   renderSwatchGrid();
+  renderSearchEngineOptions();
   syncUiFromSettings(currentSettings);
 
   const stored = await readStoredSettings();

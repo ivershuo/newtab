@@ -178,18 +178,66 @@
       </section>
 
       <section class="drawer-section" aria-labelledby="section-greeting">
-        <h3 id="section-greeting" class="section-heading" data-i18n="greeting">Greeting</h3>
-        <div class="greeting-row">
+        <div class="section-header-row">
+          <h3 id="section-greeting" class="section-heading" data-i18n="greeting">Greeting</h3>
+          <input
+            id="show-greeting-toggle"
+            class="toggle-switch"
+            type="checkbox"
+            role="switch"
+            checked
+            aria-label="Show greeting"
+            data-i18n-aria="show_greeting"
+          >
+        </div>
+        <div id="greeting-controls" class="greeting-row">
           <input
             id="greeting-input"
             class="text-field"
             type="text"
             maxlength="80"
-            placeholder="Leave blank to hide"
+            placeholder="Enter greeting text"
             data-i18n-placeholder="greeting_placeholder"
             aria-labelledby="section-greeting"
           >
           <button id="greeting-reset-btn" class="reset-inline-btn" type="button" data-i18n="reset">Reset</button>
+        </div>
+      </section>
+
+      <section class="drawer-section" aria-labelledby="section-search">
+        <div class="section-header-row">
+          <h3 id="section-search" class="section-heading" data-i18n="search_section">Search</h3>
+          <input
+            id="show-search-toggle"
+            class="toggle-switch"
+            type="checkbox"
+            role="switch"
+            checked
+            aria-label="Show search box"
+            data-i18n-aria="show_search"
+          >
+        </div>
+
+        <div id="search-controls" class="search-controls">
+          <div class="field-group">
+            <label class="field-label" for="search-engine-select" data-i18n="search_engine">Search engine</label>
+            <select id="search-engine-select" class="select-field" name="search-engine"></select>
+          </div>
+
+          <div id="custom-search-wrap" class="field-group" hidden>
+            <label class="field-label" for="custom-search-input" data-i18n="custom_search_url">Search URL</label>
+            <input
+              id="custom-search-input"
+              class="text-field"
+              type="url"
+              placeholder="https://example.com/search?q=%s"
+              spellcheck="false"
+              autocomplete="off"
+              aria-describedby="custom-search-hint custom-search-error"
+            >
+            <p id="custom-search-hint" class="field-hint" data-i18n="custom_search_hint">Use %s where the search query goes</p>
+            <p id="custom-search-error" class="field-error" role="alert"></p>
+          </div>
         </div>
       </section>
     </div>

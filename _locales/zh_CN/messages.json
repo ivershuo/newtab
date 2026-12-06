@@ -77,8 +77,67 @@
   "greeting": {
     "message": "标题文字"
   },
+  "show_greeting": {
+    "message": "显示标题文字"
+  },
   "greeting_placeholder": {
-    "message": "留空则隐藏标题"
+    "message": "输入标题内容"
+  },
+  "search_section": {
+    "message": "搜索"
+  },
+  "show_search": {
+    "message": "显示搜索框"
+  },
+  "search_engine": {
+    "message": "搜索引擎"
+  },
+  "search_with": {
+    "message": "使用 $ENGINE$ 搜索",
+    "placeholders": {
+      "engine": {
+        "content": "$1"
+      }
+    }
+  },
+  "custom_search_url": {
+    "message": "自定义搜索地址"
+  },
+  "custom_search_hint": {
+    "message": "使用 %s 作为搜索词占位符"
+  },
+  "custom_search_error": {
+    "message": "请输入包含 %s 的有效 http(s) 网址。"
+  },
+  "engine_chrome_default": {
+    "message": "Chrome 默认搜索引擎"
+  },
+  "engine_google": {
+    "message": "Google"
+  },
+  "engine_bing": {
+    "message": "必应"
+  },
+  "engine_baidu": {
+    "message": "百度"
+  },
+  "engine_duckduckgo": {
+    "message": "DuckDuckGo"
+  },
+  "engine_yahoo": {
+    "message": "Yahoo"
+  },
+  "engine_yandex": {
+    "message": "Yandex"
+  },
+  "engine_perplexity": {
+    "message": "Perplexity"
+  },
+  "engine_kagi": {
+    "message": "Kagi"
+  },
+  "engine_custom": {
+    "message": "自定义网址"
   },
   "reset": {
     "message": "恢复默认"
