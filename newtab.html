@@ -4,12 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>New Tab</title>
-  <link rel="icon" type="image/gif" href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
+  <link rel="icon" type="image/png" sizes="16x16" href="icons/icon-16.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
   <script src="newtab.js" defer></script>
   <style>
     :root {
       color-scheme: light dark;
       --page-background: #ffffff;
+      --heading-color: #3a5e98;
       --field-background: #f8fafc;
       --field-border: #8795a8;
       --text: #202d40;
@@ -21,6 +23,7 @@
     @media (prefers-color-scheme: dark) {
       :root {
         --page-background: rgb(51, 60, 77);
+        --heading-color: #ffffff;
         --field-background: #707788;
         --field-border: #838c9f;
         --field-text: #ffffff;
@@ -51,19 +54,12 @@
 
     h1 {
       margin: 0 0 1.5rem;
-      color: #ffffff;
+      color: var(--heading-color);
       font-size: clamp(2.5rem, 6vw, 3.5rem);
-      font-weight: 650;
+      font-weight: 460;
       letter-spacing: -0.03em;
       line-height: 1.12;
       text-align: center;
-    }
-
-    @media (prefers-color-scheme: light) and (forced-colors: none) {
-      h1 {
-        -webkit-text-stroke: 2px #52647c;
-        paint-order: stroke fill;
-      }
     }
 
     input {
