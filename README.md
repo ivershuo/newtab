@@ -11,6 +11,9 @@ A clean, minimal Manifest V3 Chrome New Tab extension with customizable themes, 
 - **Flexible search box** — Show or hide the search bar and choose your preferred search engine: defaults to **Chrome's default search engine**, with built-in options (Google, Bing, Baidu, DuckDuckGo, Yahoo, Yandex, Perplexity, Kagi) and **custom search URL** templates (`%s` or `{query}`).
 - **Fast & private** — Zero tracking, zero network requests from the extension itself, instant pre-paint theme loading with no flicker, and localized in English and Simplified Chinese.
 
+> [!NOTE]
+> To keep the page minimal and avoid requesting extra permissions, this extension does not currently include website shortcuts. If you rely on New Tab shortcuts, we don't recommend installing it for now.
+
 ## Installation
 
 ### Chrome Web Store
