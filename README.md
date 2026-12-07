@@ -11,14 +11,20 @@ A clean, minimal Manifest V3 Chrome New Tab extension with customizable themes, 
 - **Flexible search box** — Show or hide the search bar and choose your preferred search engine: defaults to **Chrome's default search engine**, with built-in options (Google, Bing, Baidu, DuckDuckGo, Yahoo, Yandex, Perplexity, Kagi) and **custom search URL** templates (`%s` or `{query}`).
 - **Fast & private** — Zero tracking, zero network requests from the extension itself, instant pre-paint theme loading with no flicker, and localized in English and Simplified Chinese.
 
-## Installation (Load Unpacked)
+## Installation
 
-1. Clone or download this repository:
+### Chrome Web Store
+
+Install directly from the [Chrome Web Store](https://chromewebstore.google.com/detail/new-tab/dpfockjhbablbklnkdbkafiecglnaile).
+
+### Load Unpacked (Manual)
+
+1. Download and extract the latest `.zip` from [GitHub Releases](https://github.com/ivershuo/newtab/releases), or clone this repository:
    ```bash
    git clone https://github.com/ivershuo/newtab.git
    ```
 2. Open `chrome://extensions` in Chrome and enable **Developer mode**.
-3. Click **Load unpacked** and select the project directory.
+3. Click **Load unpacked** and select the extracted or cloned directory.
 4. Open a new tab, and click the extension icon in the Chrome toolbar whenever you want to customize it.
 
 ## Permissions

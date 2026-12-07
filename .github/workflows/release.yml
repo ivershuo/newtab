@@ -1,0 +1,56 @@
+name: Release Extension
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build & Publish Release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate manifest.json
+        run: |
+          jq empty manifest.json
+          MANIFEST_VERSION=$(jq -r '.version' manifest.json)
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          TAG_BASE_VERSION="${TAG_VERSION%%-*}"
+          echo "Tag: ${GITHUB_REF_NAME} (manifest version: ${MANIFEST_VERSION})"
+          if [ "${MANIFEST_VERSION}" != "${TAG_BASE_VERSION}" ]; then
+            echo "::warning::manifest.json version (${MANIFEST_VERSION}) does not match tag (${GITHUB_REF_NAME})"
+          fi
+
+      - name: Package extension zip
+        env:
+          ZIP_NAME: newtab-${{ github.ref_name }}.zip
+        run: |
+          mkdir -p dist
+          zip -r "dist/${ZIP_NAME}" . \
+            -x '.git' '.git/*' \
+            -x '.github' '.github/*' \
+            -x '.gitignore' \
+            -x 'dist' 'dist/*' \
+            -x 'build' 'build/*' \
+            -x 'store-assets' 'store-assets/*' \
+            -x 'node_modules' 'node_modules/*' \
+            -x '*.md' \
+            -x '*.zip' '*.crx' '*.pem' \
+            -x '.env' '.env.*' \
+            -x '*.DS_Store' \
+            -x 'icons/icon.svg'
+          unzip -l "dist/${ZIP_NAME}"
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/newtab-${{ github.ref_name }}.zip
+          generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
