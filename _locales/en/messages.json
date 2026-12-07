@@ -3,7 +3,7 @@
     "message": "New Tab"
   },
   "description": {
-    "message": "A minimal new tab page with web search"
+    "message": "A minimal, fully configurable new tab page with custom themes, wallpapers, greeting, and search—or even a completely blank page."
   },
   "search_language": {
     "message": "en"
