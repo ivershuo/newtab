@@ -117,7 +117,7 @@
 
   const DEFAULT_SETTINGS = Object.freeze({
     mode: 'device', // 'light' | 'dark' | 'device'
-    themeId: 'blue', // preset id or 'custom'
+    themeId: 'default_blue', // preset id or 'custom'
     customColor: '#1a73e8',
     showGreeting: true,
     greeting: DEFAULT_GREETING,
@@ -1082,7 +1082,7 @@
     if (settings.themeId === 'custom') {
       return buildCustomTheme(settings.customColor);
     }
-    return PRESET_THEMES.find(t => t.id === settings.themeId) || PRESET_THEMES[2];
+    return PRESET_THEMES.find(t => t.id === settings.themeId) || PRESET_THEMES[0];
   }
 
   function ld(lightVal, darkVal) {

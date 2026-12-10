@@ -245,6 +245,12 @@
   "undo": {
     "message": "撤销"
   },
+  "decrease_value": {
+    "message": "减少"
+  },
+  "increase_value": {
+    "message": "增加"
+  },
   "reset": {
     "message": "恢复默认"
   },

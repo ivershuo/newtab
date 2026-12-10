@@ -50,13 +50,14 @@ const greetingResetBtn = document.querySelector('#greeting-reset-btn');
 
 const showSearchToggle = document.querySelector('#show-search-toggle');
 const searchControls = document.querySelector('#search-controls');
-const searchEngineSelect = document.querySelector('#search-engine-select');
+const searchEngineSelectEl = document.querySelector('#search-engine-select');
 const customSearchWrap = document.querySelector('#custom-search-wrap');
 const customSearchInput = document.querySelector('#custom-search-input');
 const customSearchError = document.querySelector('#custom-search-error');
 const showSuggestionsToggle = document.querySelector('#show-suggestions-toggle');
 const suggestionSourceWrap = document.querySelector('#suggestion-source-wrap');
-const suggestionSourceSelect = document.querySelector('#suggestion-source-select');
+const suggestionSourceSelectEl = document.querySelector('#suggestion-source-select');
+const drawerBody = document.querySelector('.drawer-body');
 const suggestionPermBanner = document.querySelector('#suggestion-perm-banner');
 const suggestionPermText = document.querySelector('#suggestion-perm-text');
 const suggestionGrantBtn = document.querySelector('#suggestion-grant-btn');
@@ -64,8 +65,12 @@ const suggestionPermError = document.querySelector('#suggestion-perm-error');
 
 const showShortcutsToggle = document.querySelector('#show-shortcuts-toggle');
 const shortcutsControls = document.querySelector('#shortcuts-controls');
+const maxShortcutsDecBtn = document.querySelector('#max-shortcuts-dec');
 const maxShortcutsInput = document.querySelector('#max-shortcuts-input');
+const maxShortcutsIncBtn = document.querySelector('#max-shortcuts-inc');
+const shortcutsPerRowDecBtn = document.querySelector('#shortcuts-per-row-dec');
 const shortcutsPerRowInput = document.querySelector('#shortcuts-per-row-input');
+const shortcutsPerRowIncBtn = document.querySelector('#shortcuts-per-row-inc');
 const fillTopSitesToggle = document.querySelector('#fill-topsites-toggle');
 const drawerAddShortcutBtn = document.querySelector('#drawer-add-shortcut-btn');
 const grantFaviconBtn = document.querySelector('#grant-favicon-btn');
@@ -323,6 +328,7 @@ function clearBackgroundDisplay() {
 
 async function syncBackgroundDisplay(settings) {
   bgDimSlider.value = String(settings.backgroundDim);
+  bgDimSlider.style.setProperty('--slider-pct', `${(settings.backgroundDim / 65) * 100}%`);
   bgDimValue.textContent = `${settings.backgroundDim}%`;
 
   if (!settings.hasBackground) {
@@ -498,24 +504,252 @@ function renderGreeting(settings) {
   }
 }
 
-function renderSearchEngineOptions() {
-  searchEngineSelect.innerHTML = '';
-  for (const engine of THEME.SEARCH_ENGINES) {
-    const option = document.createElement('option');
-    option.value = engine.id;
-    option.textContent = t(engine.nameKey, engine.fallbackName);
-    searchEngineSelect.append(option);
+// Reusable fused dropdown select controller
+const fusedSelectInstances = new Set();
+
+function closeAllFusedSelects(except = null) {
+  for (const instance of fusedSelectInstances) {
+    if (instance !== except) {
+      instance.close();
+    }
   }
 }
 
-function renderSuggestionSourceOptions() {
-  suggestionSourceSelect.innerHTML = '';
-  for (const provider of THEME.SUGGESTION_PROVIDERS) {
-    const option = document.createElement('option');
-    option.value = provider.id;
-    option.textContent = t(provider.nameKey, provider.fallbackName);
-    suggestionSourceSelect.append(option);
+function createFusedSelect(anchorEl, onChange) {
+  const shell = anchorEl.querySelector('.fused-select');
+  const trigger = anchorEl.querySelector('.fused-select-trigger');
+  const labelEl = anchorEl.querySelector('.fused-select-label');
+  const listbox = anchorEl.querySelector('.fused-select-list');
+
+  let options = [];
+  let currentValue = '';
+  let activeIndex = -1;
+  let isOpen = false;
+
+  function syncActiveVisual() {
+    const items = listbox.querySelectorAll('.fused-select-option');
+    items.forEach((el, idx) => {
+      el.classList.toggle('is-active', idx === activeIndex);
+    });
+    if (activeIndex >= 0 && items[activeIndex]) {
+      const activeEl = items[activeIndex];
+      trigger.setAttribute('aria-activedescendant', activeEl.id);
+      activeEl.scrollIntoView({ block: 'nearest' });
+    } else {
+      trigger.removeAttribute('aria-activedescendant');
+    }
   }
+
+  function syncSelectedVisual() {
+    const selected = options.find(opt => opt.value === currentValue) || options[0];
+    labelEl.textContent = selected ? selected.label : '';
+    const items = listbox.querySelectorAll('.fused-select-option');
+    items.forEach((el, idx) => {
+      const isSelected = options[idx]?.value === currentValue;
+      el.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+    });
+  }
+
+  function setOptions(nextOptions) {
+    options = nextOptions;
+    const fragment = document.createDocumentFragment();
+    options.forEach((opt, idx) => {
+      const li = document.createElement('li');
+      li.id = `${listbox.id}-opt-${idx}`;
+      li.className = 'fused-select-option';
+      li.setAttribute('role', 'option');
+      li.setAttribute('aria-selected', opt.value === currentValue ? 'true' : 'false');
+      li.dataset.value = opt.value;
+
+      const check = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      check.setAttribute('class', 'fused-select-check');
+      check.setAttribute('viewBox', '0 0 24 24');
+      check.setAttribute('fill', 'none');
+      check.setAttribute('stroke', 'currentColor');
+      check.setAttribute('stroke-width', '2.5');
+      check.setAttribute('stroke-linecap', 'round');
+      check.setAttribute('stroke-linejoin', 'round');
+      check.setAttribute('aria-hidden', 'true');
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', 'M20 6 9 17l-5-5');
+      check.append(path);
+
+      const text = document.createElement('span');
+      text.className = 'fused-select-option-text';
+      text.textContent = opt.label;
+
+      li.append(check, text);
+
+      li.addEventListener('mouseenter', () => {
+        activeIndex = idx;
+        syncActiveVisual();
+      });
+
+      li.addEventListener('mousedown', event => {
+        event.preventDefault();
+        selectIndex(idx);
+      });
+
+      fragment.append(li);
+    });
+    listbox.replaceChildren(fragment);
+    syncSelectedVisual();
+  }
+
+  function setValue(val) {
+    currentValue = val;
+    syncSelectedVisual();
+  }
+
+  function open() {
+    if (isOpen || !options.length) return;
+    closeAllFusedSelects(api);
+
+    // Decide downward vs dropup cleanly inside the drawer viewport so the card stays fused.
+    const anchorRect = anchorEl.getBoundingClientRect();
+    const boundsRect = drawerBody
+      ? drawerBody.getBoundingClientRect()
+      : { top: 0, bottom: window.innerHeight };
+    const spaceBelow = boundsRect.bottom - anchorRect.bottom - 10;
+    const spaceAbove = anchorRect.top - boundsRect.top - 10;
+    const estimatedHeight = Math.min(options.length * 34 + 12, 248);
+    const shouldDropup = spaceBelow < estimatedHeight && spaceAbove > spaceBelow;
+
+    shell.classList.toggle('is-dropup', shouldDropup);
+    shell.classList.add('is-open');
+    listbox.hidden = false;
+    trigger.setAttribute('aria-expanded', 'true');
+    isOpen = true;
+
+    activeIndex = Math.max(
+      0,
+      options.findIndex(opt => opt.value === currentValue)
+    );
+    syncActiveVisual();
+  }
+
+  function close({ restoreFocus = false } = {}) {
+    if (!isOpen) return;
+    isOpen = false;
+    activeIndex = -1;
+    shell.classList.remove('is-open', 'is-dropup');
+    listbox.hidden = true;
+    trigger.setAttribute('aria-expanded', 'false');
+    trigger.removeAttribute('aria-activedescendant');
+    if (restoreFocus) {
+      trigger.focus();
+    }
+  }
+
+  function selectIndex(idx) {
+    const opt = options[idx];
+    if (!opt) return;
+    const changed = opt.value !== currentValue;
+    currentValue = opt.value;
+    syncSelectedVisual();
+    close({ restoreFocus: true });
+    if (changed) {
+      onChange(currentValue);
+    }
+  }
+
+  trigger.addEventListener('click', event => {
+    event.stopPropagation();
+    if (isOpen) {
+      close();
+    } else {
+      open();
+    }
+  });
+
+  trigger.addEventListener('keydown', event => {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      if (!isOpen) {
+        open();
+      } else {
+        activeIndex = (activeIndex + 1) % options.length;
+        syncActiveVisual();
+      }
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (!isOpen) {
+        open();
+      } else {
+        activeIndex = (activeIndex - 1 + options.length) % options.length;
+        syncActiveVisual();
+      }
+    } else if (event.key === 'Home' && isOpen) {
+      event.preventDefault();
+      activeIndex = 0;
+      syncActiveVisual();
+    } else if (event.key === 'End' && isOpen) {
+      event.preventDefault();
+      activeIndex = options.length - 1;
+      syncActiveVisual();
+    } else if ((event.key === 'Enter' || event.key === ' ') && isOpen) {
+      event.preventDefault();
+      if (activeIndex >= 0) {
+        selectIndex(activeIndex);
+      } else {
+        close({ restoreFocus: true });
+      }
+    } else if (event.key === 'Escape' && isOpen) {
+      event.preventDefault();
+      event.stopPropagation();
+      close({ restoreFocus: true });
+    } else if (event.key === 'Tab' && isOpen) {
+      close();
+    }
+  });
+
+  const api = {
+    anchorEl,
+    setOptions,
+    setValue,
+    open,
+    close,
+    isOpen: () => isOpen,
+  };
+  fusedSelectInstances.add(api);
+  return api;
+}
+
+const searchEngineSelect = createFusedSelect(searchEngineSelectEl, value => {
+  searchStatus.textContent = '';
+  customSearchError.textContent = '';
+  suggestionPermError.textContent = '';
+  cancelPendingSuggestionFetch();
+  closeSuggestions();
+  updateSettings({ searchEngine: value }, { immediate: true });
+  if (value === 'custom') {
+    customSearchInput.focus();
+  }
+});
+
+const suggestionSourceSelect = createFusedSelect(suggestionSourceSelectEl, value => {
+  suggestionPermError.textContent = '';
+  cancelPendingSuggestionFetch();
+  closeSuggestions();
+  updateSettings({ suggestionProvider: value }, { immediate: true });
+});
+
+function renderSearchEngineOptions() {
+  searchEngineSelect.setOptions(
+    THEME.SEARCH_ENGINES.map(engine => ({
+      value: engine.id,
+      label: t(engine.nameKey, engine.fallbackName),
+    }))
+  );
+}
+
+function renderSuggestionSourceOptions() {
+  suggestionSourceSelect.setOptions(
+    THEME.SUGGESTION_PROVIDERS.map(provider => ({
+      value: provider.id,
+      label: t(provider.nameKey, provider.fallbackName),
+    }))
+  );
 }
 
 // Optional permissions helpers
@@ -1333,7 +1567,7 @@ function syncUiFromSettings(settings) {
   searchForm.hidden = !settings.showSearch;
   searchStatus.hidden = !settings.showSearch;
   searchControls.hidden = !settings.showSearch;
-  searchEngineSelect.value = settings.searchEngine;
+  searchEngineSelect.setValue(settings.searchEngine);
   customSearchWrap.hidden = settings.searchEngine !== 'custom';
   if (document.activeElement !== customSearchInput) {
     customSearchInput.value = settings.customSearchUrl;
@@ -1347,7 +1581,7 @@ function syncUiFromSettings(settings) {
   const needsSourcePicker =
     settings.showSearchSuggestions && THEME.engineNeedsSuggestionSource(settings.searchEngine);
   suggestionSourceWrap.hidden = !needsSourcePicker;
-  suggestionSourceSelect.value = settings.suggestionProvider;
+  suggestionSourceSelect.setValue(settings.suggestionProvider);
 
   const effectiveProvider = getEffectiveSuggestionProvider(settings);
   const effectiveProviderName = t(effectiveProvider.nameKey, effectiveProvider.fallbackName);
@@ -1377,9 +1611,13 @@ function syncUiFromSettings(settings) {
   if (document.activeElement !== maxShortcutsInput) {
     maxShortcutsInput.value = String(settings.maxShortcuts);
   }
+  maxShortcutsDecBtn.disabled = settings.maxShortcuts <= THEME.MAX_SHORTCUTS_MIN;
+  maxShortcutsIncBtn.disabled = settings.maxShortcuts >= THEME.MAX_SHORTCUTS_MAX;
   if (document.activeElement !== shortcutsPerRowInput) {
     shortcutsPerRowInput.value = String(settings.shortcutsPerRow);
   }
+  shortcutsPerRowDecBtn.disabled = settings.shortcutsPerRow <= THEME.SHORTCUTS_PER_ROW_MIN;
+  shortcutsPerRowIncBtn.disabled = settings.shortcutsPerRow >= THEME.SHORTCUTS_PER_ROW_MAX;
   const topSitesGranted = hasPermission('topSites');
   fillTopSitesToggle.checked = settings.fillWithTopSites && topSitesGranted;
   drawerAddShortcutBtn.disabled = settings.customShortcuts.length >= settings.maxShortcuts;
@@ -1527,6 +1765,7 @@ bgRemoveBtn.addEventListener('click', async () => {
 
 bgDimSlider.addEventListener('input', () => {
   const dim = Number(bgDimSlider.value);
+  bgDimSlider.style.setProperty('--slider-pct', `${(dim / 65) * 100}%`);
   bgDimValue.textContent = `${dim}%`;
   updateSettings({ backgroundDim: dim }, { immediate: false });
 });
@@ -1560,20 +1799,9 @@ showSearchToggle.addEventListener('change', () => {
   if (!showSearchToggle.checked) {
     cancelPendingSuggestionFetch();
     closeSuggestions();
+    closeAllFusedSelects();
   }
   updateSettings({ showSearch: showSearchToggle.checked }, { immediate: true });
-});
-
-searchEngineSelect.addEventListener('change', () => {
-  searchStatus.textContent = '';
-  customSearchError.textContent = '';
-  suggestionPermError.textContent = '';
-  cancelPendingSuggestionFetch();
-  closeSuggestions();
-  updateSettings({ searchEngine: searchEngineSelect.value }, { immediate: true });
-  if (searchEngineSelect.value === 'custom') {
-    customSearchInput.focus();
-  }
 });
 
 customSearchInput.addEventListener('input', () => {
@@ -1630,13 +1858,6 @@ showSuggestionsToggle.addEventListener('change', async () => {
   }
 });
 
-suggestionSourceSelect.addEventListener('change', () => {
-  suggestionPermError.textContent = '';
-  cancelPendingSuggestionFetch();
-  closeSuggestions();
-  updateSettings({ suggestionProvider: suggestionSourceSelect.value }, { immediate: true });
-});
-
 suggestionGrantBtn.addEventListener('click', async () => {
   suggestionPermError.textContent = '';
   const provider = getEffectiveSuggestionProvider(currentSettings);
@@ -1663,6 +1884,18 @@ showShortcutsToggle.addEventListener('change', async () => {
   }
 });
 
+maxShortcutsDecBtn.addEventListener('click', () => {
+  const next = Math.max(THEME.MAX_SHORTCUTS_MIN, currentSettings.maxShortcuts - 1);
+  maxShortcutsInput.value = String(next);
+  updateSettings({ maxShortcuts: next }, { immediate: true });
+});
+
+maxShortcutsIncBtn.addEventListener('click', () => {
+  const next = Math.min(THEME.MAX_SHORTCUTS_MAX, currentSettings.maxShortcuts + 1);
+  maxShortcutsInput.value = String(next);
+  updateSettings({ maxShortcuts: next }, { immediate: true });
+});
+
 maxShortcutsInput.addEventListener('input', () => {
   const raw = Number(maxShortcutsInput.value);
   if (Number.isFinite(raw) && raw >= THEME.MAX_SHORTCUTS_MIN && raw <= THEME.MAX_SHORTCUTS_MAX) {
@@ -1677,6 +1910,18 @@ maxShortcutsInput.addEventListener('change', () => {
     : currentSettings.maxShortcuts;
   maxShortcutsInput.value = String(clamped);
   updateSettings({ maxShortcuts: clamped }, { immediate: true });
+});
+
+shortcutsPerRowDecBtn.addEventListener('click', () => {
+  const next = Math.max(THEME.SHORTCUTS_PER_ROW_MIN, currentSettings.shortcutsPerRow - 1);
+  shortcutsPerRowInput.value = String(next);
+  updateSettings({ shortcutsPerRow: next }, { immediate: true });
+});
+
+shortcutsPerRowIncBtn.addEventListener('click', () => {
+  const next = Math.min(THEME.SHORTCUTS_PER_ROW_MAX, currentSettings.shortcutsPerRow + 1);
+  shortcutsPerRowInput.value = String(next);
+  updateSettings({ shortcutsPerRow: next }, { immediate: true });
 });
 
 shortcutsPerRowInput.addEventListener('input', () => {
@@ -1895,6 +2140,11 @@ document.addEventListener('click', event => {
   if (!searchSuggestionsList.hidden && !searchBoxWrap.contains(event.target)) {
     closeSuggestions();
   }
+  for (const instance of fusedSelectInstances) {
+    if (instance.isOpen() && !instance.anchorEl.contains(event.target)) {
+      instance.close();
+    }
+  }
 });
 
 document.addEventListener('keydown', event => {
@@ -1946,6 +2196,7 @@ function openDrawer() {
 }
 
 function closeDrawer() {
+  closeAllFusedSelects();
   if (drawer.open) {
     drawer.close();
   }
@@ -1960,6 +2211,7 @@ function toggleDrawer() {
 }
 
 drawerCloseBtn.addEventListener('click', closeDrawer);
+drawer.addEventListener('close', () => closeAllFusedSelects());
 
 drawer.addEventListener('click', event => {
   if (event.target !== drawer) return;

@@ -211,8 +211,9 @@
       </section>
 
       <section class="drawer-section" aria-labelledby="section-greeting">
-        <div class="section-header-row">
-          <h3 id="section-greeting" class="section-heading" data-i18n="greeting">Greeting</h3>
+        <h3 id="section-greeting" class="section-heading" data-i18n="greeting">Greeting</h3>
+        <div class="master-toggle-row">
+          <label class="toggle-row-label" for="show-greeting-toggle" data-i18n="show_greeting">Show greeting</label>
           <input
             id="show-greeting-toggle"
             class="toggle-switch"
@@ -223,7 +224,7 @@
             data-i18n-aria="show_greeting"
           >
         </div>
-        <div id="greeting-controls" class="greeting-row">
+        <div id="greeting-controls" class="greeting-row section-divider">
           <input
             id="greeting-input"
             class="text-field"
@@ -238,8 +239,9 @@
       </section>
 
       <section class="drawer-section" aria-labelledby="section-search">
-        <div class="section-header-row">
-          <h3 id="section-search" class="section-heading" data-i18n="search_section">Search</h3>
+        <h3 id="section-search" class="section-heading" data-i18n="search_section">Search</h3>
+        <div class="master-toggle-row">
+          <label class="toggle-row-label" for="show-search-toggle" data-i18n="show_search">Show search box</label>
           <input
             id="show-search-toggle"
             class="toggle-switch"
@@ -251,10 +253,28 @@
           >
         </div>
 
-        <div id="search-controls" class="search-controls">
+        <div id="search-controls" class="search-controls section-divider">
           <div class="field-group">
-            <label class="field-label" for="search-engine-select" data-i18n="search_engine">Search engine</label>
-            <select id="search-engine-select" class="select-field" name="search-engine"></select>
+            <label class="field-label" for="search-engine-trigger" data-i18n="search_engine">Search engine</label>
+            <div id="search-engine-select" class="fused-select-anchor">
+              <div class="fused-select">
+                <button
+                  id="search-engine-trigger"
+                  class="fused-select-trigger"
+                  type="button"
+                  role="combobox"
+                  aria-haspopup="listbox"
+                  aria-expanded="false"
+                  aria-controls="search-engine-listbox"
+                >
+                  <span class="fused-select-label"></span>
+                  <svg class="fused-select-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="m6 9 6 6 6-6"></path>
+                  </svg>
+                </button>
+                <ul id="search-engine-listbox" class="fused-select-list" role="listbox" hidden></ul>
+              </div>
+            </div>
           </div>
 
           <div id="custom-search-wrap" class="field-group" hidden>
@@ -285,14 +305,32 @@
           </div>
 
           <div id="suggestion-source-wrap" class="field-group" hidden>
-            <label class="field-label" for="suggestion-source-select" data-i18n="suggestion_source">Suggestion source</label>
-            <select id="suggestion-source-select" class="select-field" name="suggestion-source"></select>
+            <label class="field-label" for="suggestion-source-trigger" data-i18n="suggestion_source">Suggestion source</label>
+            <div id="suggestion-source-select" class="fused-select-anchor">
+              <div class="fused-select">
+                <button
+                  id="suggestion-source-trigger"
+                  class="fused-select-trigger"
+                  type="button"
+                  role="combobox"
+                  aria-haspopup="listbox"
+                  aria-expanded="false"
+                  aria-controls="suggestion-source-listbox"
+                >
+                  <span class="fused-select-label"></span>
+                  <svg class="fused-select-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="m6 9 6 6 6-6"></path>
+                  </svg>
+                </button>
+                <ul id="suggestion-source-listbox" class="fused-select-list" role="listbox" hidden></ul>
+              </div>
+            </div>
             <p class="field-hint" data-i18n="suggestion_source_hint">Used when the selected search engine does not expose suggestions.</p>
           </div>
 
           <div id="suggestion-perm-banner" class="perm-banner" hidden>
             <p id="suggestion-perm-text" class="perm-banner-text"></p>
-            <button id="suggestion-grant-btn" class="panel-btn panel-btn-compact" type="button" data-i18n="grant_permission">Allow</button>
+            <button id="suggestion-grant-btn" class="panel-btn panel-btn-tonal panel-btn-compact" type="button" data-i18n="grant_permission">Allow</button>
           </div>
 
           <p id="suggestion-perm-error" class="field-error" role="alert"></p>
@@ -300,8 +338,9 @@
       </section>
 
       <section class="drawer-section" aria-labelledby="section-shortcuts">
-        <div class="section-header-row">
-          <h3 id="section-shortcuts" class="section-heading" data-i18n="shortcuts_section">Shortcuts</h3>
+        <h3 id="section-shortcuts" class="section-heading" data-i18n="shortcuts_section">Shortcuts</h3>
+        <div class="master-toggle-row">
+          <label class="toggle-row-label" for="show-shortcuts-toggle" data-i18n="show_shortcuts">Show shortcuts</label>
           <input
             id="show-shortcuts-toggle"
             class="toggle-switch"
@@ -312,35 +351,51 @@
           >
         </div>
 
-        <div id="shortcuts-controls" class="shortcuts-controls" hidden>
+        <div id="shortcuts-controls" class="shortcuts-controls section-divider" hidden>
           <div class="number-setting-row">
             <label class="sub-toggle-label" for="max-shortcuts-input" data-i18n="max_shortcuts">Maximum shortcuts</label>
-            <input
-              id="max-shortcuts-input"
-              class="number-field"
-              type="number"
-              min="1"
-              max="50"
-              step="1"
-              value="10"
-              aria-label="Maximum shortcuts"
-              data-i18n-aria="max_shortcuts"
-            >
+            <div class="stepper">
+              <button id="max-shortcuts-dec" class="stepper-btn" type="button" aria-label="Decrease" data-i18n-aria="decrease_value">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>
+              </button>
+              <input
+                id="max-shortcuts-input"
+                class="stepper-input"
+                type="number"
+                min="1"
+                max="50"
+                step="1"
+                value="10"
+                aria-label="Maximum shortcuts"
+                data-i18n-aria="max_shortcuts"
+              >
+              <button id="max-shortcuts-inc" class="stepper-btn" type="button" aria-label="Increase" data-i18n-aria="increase_value">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+              </button>
+            </div>
           </div>
 
           <div class="number-setting-row">
             <label class="sub-toggle-label" for="shortcuts-per-row-input" data-i18n="shortcuts_per_row">Shortcuts per row</label>
-            <input
-              id="shortcuts-per-row-input"
-              class="number-field"
-              type="number"
-              min="2"
-              max="10"
-              step="1"
-              value="5"
-              aria-label="Shortcuts per row"
-              data-i18n-aria="shortcuts_per_row"
-            >
+            <div class="stepper">
+              <button id="shortcuts-per-row-dec" class="stepper-btn" type="button" aria-label="Decrease" data-i18n-aria="decrease_value">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>
+              </button>
+              <input
+                id="shortcuts-per-row-input"
+                class="stepper-input"
+                type="number"
+                min="2"
+                max="10"
+                step="1"
+                value="5"
+                aria-label="Shortcuts per row"
+                data-i18n-aria="shortcuts_per_row"
+              >
+              <button id="shortcuts-per-row-inc" class="stepper-btn" type="button" aria-label="Increase" data-i18n-aria="increase_value">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+              </button>
+            </div>
           </div>
 
           <div class="sub-toggle-row">
@@ -359,7 +414,7 @@
           </div>
 
           <div class="shortcuts-drawer-actions">
-            <button id="drawer-add-shortcut-btn" class="panel-btn" type="button" data-i18n="add_shortcut">Add shortcut</button>
+            <button id="drawer-add-shortcut-btn" class="panel-btn panel-btn-tonal" type="button" data-i18n="add_shortcut">Add shortcut</button>
             <button id="grant-favicon-btn" class="panel-btn" type="button" data-i18n="enable_favicons" hidden>Show site icons</button>
           </div>
 

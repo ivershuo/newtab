@@ -245,6 +245,12 @@
   "undo": {
     "message": "Undo"
   },
+  "decrease_value": {
+    "message": "Decrease"
+  },
+  "increase_value": {
+    "message": "Increase"
+  },
   "reset": {
     "message": "Reset"
   },
