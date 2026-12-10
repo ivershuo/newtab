@@ -139,6 +139,112 @@
   "engine_custom": {
     "message": "Custom URL"
   },
+  "search_suggestions": {
+    "message": "Search suggestions"
+  },
+  "suggestion_source": {
+    "message": "Suggestion source"
+  },
+  "suggestion_source_hint": {
+    "message": "Used when the selected search engine does not expose suggestions."
+  },
+  "suggestion_perm_needed": {
+    "message": "Allow access to $PROVIDER$ to show suggestions.",
+    "placeholders": {
+      "provider": {
+        "content": "$1"
+      }
+    }
+  },
+  "grant_permission": {
+    "message": "Allow"
+  },
+  "permission_denied": {
+    "message": "Permission was not granted."
+  },
+  "shortcuts_section": {
+    "message": "Shortcuts"
+  },
+  "show_shortcuts": {
+    "message": "Show shortcuts"
+  },
+  "max_shortcuts": {
+    "message": "Maximum shortcuts"
+  },
+  "shortcuts_per_row": {
+    "message": "Shortcuts per row"
+  },
+  "fill_topsites": {
+    "message": "Auto-fill most visited sites"
+  },
+  "fill_topsites_hint": {
+    "message": "Pinned shortcuts stay first; most visited sites fill remaining slots."
+  },
+  "add_shortcut": {
+    "message": "Add shortcut"
+  },
+  "edit_shortcut": {
+    "message": "Edit shortcut"
+  },
+  "pin_shortcut": {
+    "message": "Pin to my shortcuts"
+  },
+  "move_left": {
+    "message": "Move left"
+  },
+  "move_right": {
+    "message": "Move right"
+  },
+  "remove_shortcut": {
+    "message": "Remove"
+  },
+  "hide_site": {
+    "message": "Hide site"
+  },
+  "enable_favicons": {
+    "message": "Show site icons"
+  },
+  "restore_hidden_sites": {
+    "message": "Restore hidden sites"
+  },
+  "hidden_sites_restored": {
+    "message": "Hidden sites restored."
+  },
+  "shortcut_name": {
+    "message": "Name"
+  },
+  "shortcut_name_placeholder": {
+    "message": "Optional"
+  },
+  "shortcut_url": {
+    "message": "URL"
+  },
+  "shortcut_url_error": {
+    "message": "Enter a valid http(s) website URL."
+  },
+  "shortcut_more_actions": {
+    "message": "More actions for $TITLE$",
+    "placeholders": {
+      "title": {
+        "content": "$1"
+      }
+    }
+  },
+  "shortcut_removed": {
+    "message": "Shortcut removed"
+  },
+  "site_hidden": {
+    "message": "Site hidden"
+  },
+  "cancel": {
+    "message": "Cancel"
+  },
+  "save": {
+    "message": "Done"
+  },
+  "undo": {
+    "message": "Undo"
+  },
   "reset": {
     "message": "Reset"
   },

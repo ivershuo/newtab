@@ -9,6 +9,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
   <script src="theme-init.js"></script>
   <link rel="stylesheet" href="newtab.css">
+  <script src="suggestions.js" defer></script>
   <script src="newtab.js" defer></script>
 </head>
 <body>
@@ -18,16 +19,48 @@
   <main>
     <h1 id="greeting-heading" lang="en">Hello There</h1>
     <form id="search-form" role="search">
-      <input
-        id="search-input"
-        type="search"
-        aria-label="Search the web"
-        placeholder="Search the web"
-        autocomplete="off"
-        enterkeyhint="search"
-      >
+      <div class="search-anchor">
+        <div id="search-box-wrap" class="search-box-wrap">
+          <div class="search-input-row">
+            <svg class="search-lead-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"></circle>
+              <path d="m20 20-3.5-3.5"></path>
+            </svg>
+            <input
+              id="search-input"
+              type="search"
+              role="combobox"
+              aria-autocomplete="list"
+              aria-expanded="false"
+              aria-controls="search-suggestions"
+              aria-label="Search the web"
+              placeholder="Search the web"
+              autocomplete="off"
+              enterkeyhint="search"
+            >
+          </div>
+          <ul
+            id="search-suggestions"
+            class="search-suggestions"
+            role="listbox"
+            aria-label="Search suggestions"
+            data-i18n-aria="search_suggestions"
+            hidden
+          ></ul>
+        </div>
+      </div>
     </form>
     <p id="search-status" role="status"></p>
+
+    <section
+      id="shortcuts-section"
+      class="shortcuts-section"
+      aria-label="Shortcuts"
+      data-i18n-aria="shortcuts_section"
+      hidden
+    >
+      <div id="shortcuts-grid" class="shortcuts-grid" role="list"></div>
+    </section>
   </main>
 
   <dialog id="customize-drawer" class="drawer" aria-labelledby="drawer-title">
@@ -238,6 +271,100 @@
             <p id="custom-search-hint" class="field-hint" data-i18n="custom_search_hint">Use %s where the search query goes</p>
             <p id="custom-search-error" class="field-error" role="alert"></p>
           </div>
+
+          <div class="sub-toggle-row">
+            <label class="sub-toggle-label" for="show-suggestions-toggle" data-i18n="search_suggestions">Search suggestions</label>
+            <input
+              id="show-suggestions-toggle"
+              class="toggle-switch"
+              type="checkbox"
+              role="switch"
+              aria-label="Search suggestions"
+              data-i18n-aria="search_suggestions"
+            >
+          </div>
+
+          <div id="suggestion-source-wrap" class="field-group" hidden>
+            <label class="field-label" for="suggestion-source-select" data-i18n="suggestion_source">Suggestion source</label>
+            <select id="suggestion-source-select" class="select-field" name="suggestion-source"></select>
+            <p class="field-hint" data-i18n="suggestion_source_hint">Used when the selected search engine does not expose suggestions.</p>
+          </div>
+
+          <div id="suggestion-perm-banner" class="perm-banner" hidden>
+            <p id="suggestion-perm-text" class="perm-banner-text"></p>
+            <button id="suggestion-grant-btn" class="panel-btn panel-btn-compact" type="button" data-i18n="grant_permission">Allow</button>
+          </div>
+
+          <p id="suggestion-perm-error" class="field-error" role="alert"></p>
+        </div>
+      </section>
+
+      <section class="drawer-section" aria-labelledby="section-shortcuts">
+        <div class="section-header-row">
+          <h3 id="section-shortcuts" class="section-heading" data-i18n="shortcuts_section">Shortcuts</h3>
+          <input
+            id="show-shortcuts-toggle"
+            class="toggle-switch"
+            type="checkbox"
+            role="switch"
+            aria-label="Show shortcuts"
+            data-i18n-aria="show_shortcuts"
+          >
+        </div>
+
+        <div id="shortcuts-controls" class="shortcuts-controls" hidden>
+          <div class="number-setting-row">
+            <label class="sub-toggle-label" for="max-shortcuts-input" data-i18n="max_shortcuts">Maximum shortcuts</label>
+            <input
+              id="max-shortcuts-input"
+              class="number-field"
+              type="number"
+              min="1"
+              max="50"
+              step="1"
+              value="10"
+              aria-label="Maximum shortcuts"
+              data-i18n-aria="max_shortcuts"
+            >
+          </div>
+
+          <div class="number-setting-row">
+            <label class="sub-toggle-label" for="shortcuts-per-row-input" data-i18n="shortcuts_per_row">Shortcuts per row</label>
+            <input
+              id="shortcuts-per-row-input"
+              class="number-field"
+              type="number"
+              min="2"
+              max="10"
+              step="1"
+              value="5"
+              aria-label="Shortcuts per row"
+              data-i18n-aria="shortcuts_per_row"
+            >
+          </div>
+
+          <div class="sub-toggle-row">
+            <div class="sub-toggle-copy">
+              <label class="sub-toggle-label" for="fill-topsites-toggle" data-i18n="fill_topsites">Auto-fill most visited sites</label>
+              <p class="field-hint" data-i18n="fill_topsites_hint">Pinned shortcuts stay first; most visited sites fill remaining slots.</p>
+            </div>
+            <input
+              id="fill-topsites-toggle"
+              class="toggle-switch"
+              type="checkbox"
+              role="switch"
+              aria-label="Auto-fill most visited sites"
+              data-i18n-aria="fill_topsites"
+            >
+          </div>
+
+          <div class="shortcuts-drawer-actions">
+            <button id="drawer-add-shortcut-btn" class="panel-btn" type="button" data-i18n="add_shortcut">Add shortcut</button>
+            <button id="grant-favicon-btn" class="panel-btn" type="button" data-i18n="enable_favicons" hidden>Show site icons</button>
+          </div>
+
+          <button id="restore-topsites-btn" class="panel-btn" type="button" data-i18n="restore_hidden_sites" hidden>Restore hidden sites</button>
+          <p id="shortcuts-perm-error" class="field-error" role="alert"></p>
         </div>
       </section>
     </div>
@@ -246,5 +373,63 @@
       <button id="reset-all-btn" class="reset-all-btn" type="button" data-i18n="reset_all">Reset to defaults</button>
     </footer>
   </dialog>
+
+  <dialog id="shortcut-dialog" class="modal-dialog" aria-labelledby="shortcut-dialog-title">
+    <form id="shortcut-dialog-form" class="modal-form" method="dialog" novalidate>
+      <header class="modal-header">
+        <h2 id="shortcut-dialog-title" class="modal-title" data-i18n="add_shortcut">Add shortcut</h2>
+        <button id="shortcut-dialog-close" class="icon-btn" type="button" aria-label="Close" data-i18n-aria="close">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 6 6 18"></path>
+            <path d="m6 6 12 12"></path>
+          </svg>
+        </button>
+      </header>
+      <div class="modal-body">
+        <div class="field-group">
+          <label class="field-label" for="shortcut-name-input" data-i18n="shortcut_name">Name</label>
+          <input
+            id="shortcut-name-input"
+            class="text-field"
+            type="text"
+            maxlength="80"
+            autocomplete="off"
+            placeholder="Optional"
+            data-i18n-placeholder="shortcut_name_placeholder"
+          >
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="shortcut-url-input" data-i18n="shortcut_url">URL</label>
+          <input
+            id="shortcut-url-input"
+            class="text-field"
+            type="url"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="https://example.com"
+            required
+          >
+        </div>
+        <p id="shortcut-dialog-error" class="field-error" role="alert"></p>
+      </div>
+      <footer class="modal-footer">
+        <button id="shortcut-dialog-cancel" class="panel-btn" type="button" data-i18n="cancel">Cancel</button>
+        <button id="shortcut-dialog-save" class="panel-btn panel-btn-primary" type="submit" data-i18n="save">Done</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <div id="shortcut-menu" class="shortcut-menu" role="menu" hidden>
+    <button id="menu-edit-btn" class="shortcut-menu-item" type="button" role="menuitem" data-i18n="edit_shortcut">Edit shortcut</button>
+    <button id="menu-pin-btn" class="shortcut-menu-item" type="button" role="menuitem" data-i18n="pin_shortcut">Pin to my shortcuts</button>
+    <button id="menu-move-prev-btn" class="shortcut-menu-item" type="button" role="menuitem" data-i18n="move_left">Move left</button>
+    <button id="menu-move-next-btn" class="shortcut-menu-item" type="button" role="menuitem" data-i18n="move_right">Move right</button>
+    <button id="menu-remove-btn" class="shortcut-menu-item shortcut-menu-item-danger" type="button" role="menuitem" data-i18n="remove_shortcut">Remove</button>
+  </div>
+
+  <div id="action-toast" class="action-toast" role="status" aria-live="polite" hidden>
+    <span id="action-toast-text" class="action-toast-text"></span>
+    <button id="action-toast-undo" class="action-toast-btn" type="button" data-i18n="undo">Undo</button>
+  </div>
 </body>
 </html>

@@ -1,11 +1,21 @@
 {
    "manifest_version": 3,
    "name": "__MSG_name__",
-   "version": "3.0",
+   "version": "3.1",
  
    "default_locale": "en",
    "description": "__MSG_description__",
    "permissions": ["search", "storage"],
+   "optional_permissions": ["topSites", "favicon"],
+   "optional_host_permissions": [
+    "https://suggestqueries.google.com/*",
+    "https://api.bing.com/*",
+    "https://www.baidu.com/*",
+    "https://duckduckgo.com/*",
+    "https://ff.search.yahoo.com/*",
+    "https://suggest.yandex.com/*",
+    "https://kagi.com/*"
+   ],
    "action": {
     "default_title": "__MSG_customize_title__",
     "default_icon": {
