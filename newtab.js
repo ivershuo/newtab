@@ -1,17 +1,26 @@
 const THEME = globalThis.NEWTAB_THEME;
+const SUGGESTIONS = globalThis.NEWTAB_SUGGESTIONS;
 const STORAGE_KEY = 'newtab_settings';
 const DB_NAME = 'newtab_media_v1';
 const DB_STORE = 'wallpapers';
 const BG_RECORD_KEY = 'background';
 const MAX_IMAGE_EDGE = 3840;
 const MAX_RAW_BYTES = 8 * 1024 * 1024;
+const SUGGEST_COALESCE_MS = 45;
+const SUGGEST_LEADING_IDLE_MS = 85;
+const TOAST_DURATION_MS = 5200;
 
 // DOM references
 const bgLayer = document.querySelector('#bg-layer');
 const greetingHeading = document.querySelector('#greeting-heading');
 const searchForm = document.querySelector('#search-form');
+const searchBoxWrap = document.querySelector('#search-box-wrap');
 const searchInput = document.querySelector('#search-input');
+const searchSuggestionsList = document.querySelector('#search-suggestions');
 const searchStatus = document.querySelector('#search-status');
+
+const shortcutsSection = document.querySelector('#shortcuts-section');
+const shortcutsGrid = document.querySelector('#shortcuts-grid');
 
 const drawer = document.querySelector('#customize-drawer');
 const drawerCloseBtn = document.querySelector('#drawer-close');
@@ -41,10 +50,52 @@ const greetingResetBtn = document.querySelector('#greeting-reset-btn');
 
 const showSearchToggle = document.querySelector('#show-search-toggle');
 const searchControls = document.querySelector('#search-controls');
-const searchEngineSelect = document.querySelector('#search-engine-select');
+const searchEngineSelectEl = document.querySelector('#search-engine-select');
 const customSearchWrap = document.querySelector('#custom-search-wrap');
 const customSearchInput = document.querySelector('#custom-search-input');
 const customSearchError = document.querySelector('#custom-search-error');
+const showSuggestionsToggle = document.querySelector('#show-suggestions-toggle');
+const suggestionSourceWrap = document.querySelector('#suggestion-source-wrap');
+const suggestionSourceSelectEl = document.querySelector('#suggestion-source-select');
+const drawerBody = document.querySelector('.drawer-body');
+const suggestionPermBanner = document.querySelector('#suggestion-perm-banner');
+const suggestionPermText = document.querySelector('#suggestion-perm-text');
+const suggestionGrantBtn = document.querySelector('#suggestion-grant-btn');
+const suggestionPermError = document.querySelector('#suggestion-perm-error');
+
+const showShortcutsToggle = document.querySelector('#show-shortcuts-toggle');
+const shortcutsControls = document.querySelector('#shortcuts-controls');
+const maxShortcutsDecBtn = document.querySelector('#max-shortcuts-dec');
+const maxShortcutsInput = document.querySelector('#max-shortcuts-input');
+const maxShortcutsIncBtn = document.querySelector('#max-shortcuts-inc');
+const shortcutsPerRowDecBtn = document.querySelector('#shortcuts-per-row-dec');
+const shortcutsPerRowInput = document.querySelector('#shortcuts-per-row-input');
+const shortcutsPerRowIncBtn = document.querySelector('#shortcuts-per-row-inc');
+const fillTopSitesToggle = document.querySelector('#fill-topsites-toggle');
+const drawerAddShortcutBtn = document.querySelector('#drawer-add-shortcut-btn');
+const grantFaviconBtn = document.querySelector('#grant-favicon-btn');
+const restoreTopSitesBtn = document.querySelector('#restore-topsites-btn');
+const shortcutsPermError = document.querySelector('#shortcuts-perm-error');
+
+const shortcutDialog = document.querySelector('#shortcut-dialog');
+const shortcutDialogTitle = document.querySelector('#shortcut-dialog-title');
+const shortcutDialogForm = document.querySelector('#shortcut-dialog-form');
+const shortcutDialogCloseBtn = document.querySelector('#shortcut-dialog-close');
+const shortcutDialogCancelBtn = document.querySelector('#shortcut-dialog-cancel');
+const shortcutNameInput = document.querySelector('#shortcut-name-input');
+const shortcutUrlInput = document.querySelector('#shortcut-url-input');
+const shortcutDialogError = document.querySelector('#shortcut-dialog-error');
+
+const shortcutMenu = document.querySelector('#shortcut-menu');
+const menuEditBtn = document.querySelector('#menu-edit-btn');
+const menuPinBtn = document.querySelector('#menu-pin-btn');
+const menuMovePrevBtn = document.querySelector('#menu-move-prev-btn');
+const menuMoveNextBtn = document.querySelector('#menu-move-next-btn');
+const menuRemoveBtn = document.querySelector('#menu-remove-btn');
+
+const actionToast = document.querySelector('#action-toast');
+const actionToastText = document.querySelector('#action-toast-text');
+const actionToastUndoBtn = document.querySelector('#action-toast-undo');
 
 const resetAllBtn = document.querySelector('#reset-all-btn');
 
@@ -55,6 +106,33 @@ let loadedBgTimestamp = -1;
 let persistTimer = null;
 let customTileBtn = null;
 let customDiscEl = null;
+
+// Optional permissions cache (kept synchronously readable for user-gesture requests)
+const grantedPerms = {
+  permissions: new Set(),
+  origins: new Set(),
+};
+
+// Shortcuts runtime state
+let cachedTopSites = [];
+let editingShortcutId = null;
+let activeMenuContext = null;
+let draggedShortcutId = null;
+let dropTargetId = null;
+let dropPosition = 'before';
+let toastTimer = null;
+let toastUndoAction = null;
+
+// Search suggestions runtime state
+let activeSuggestions = [];
+let highlightedSuggestionIndex = -1;
+let originalTypedQuery = '';
+let isComposing = false;
+let suggestDebounceTimer = null;
+let suggestRequestSeq = 0;
+let lastRenderedSuggestSeq = 0;
+let lastSuggestFetchAt = 0;
+const activeSuggestControllers = new Set();
 
 function t(key, fallback = '', substitutions) {
   try {
@@ -250,6 +328,7 @@ function clearBackgroundDisplay() {
 
 async function syncBackgroundDisplay(settings) {
   bgDimSlider.value = String(settings.backgroundDim);
+  bgDimSlider.style.setProperty('--slider-pct', `${(settings.backgroundDim / 65) * 100}%`);
   bgDimValue.textContent = `${settings.backgroundDim}%`;
 
   if (!settings.hasBackground) {
@@ -425,13 +504,955 @@ function renderGreeting(settings) {
   }
 }
 
+// Reusable fused dropdown select controller
+const fusedSelectInstances = new Set();
+
+function closeAllFusedSelects(except = null) {
+  for (const instance of fusedSelectInstances) {
+    if (instance !== except) {
+      instance.close();
+    }
+  }
+}
+
+function createFusedSelect(anchorEl, onChange) {
+  const shell = anchorEl.querySelector('.fused-select');
+  const trigger = anchorEl.querySelector('.fused-select-trigger');
+  const labelEl = anchorEl.querySelector('.fused-select-label');
+  const listbox = anchorEl.querySelector('.fused-select-list');
+
+  let options = [];
+  let currentValue = '';
+  let activeIndex = -1;
+  let isOpen = false;
+
+  function syncActiveVisual() {
+    const items = listbox.querySelectorAll('.fused-select-option');
+    items.forEach((el, idx) => {
+      el.classList.toggle('is-active', idx === activeIndex);
+    });
+    if (activeIndex >= 0 && items[activeIndex]) {
+      const activeEl = items[activeIndex];
+      trigger.setAttribute('aria-activedescendant', activeEl.id);
+      activeEl.scrollIntoView({ block: 'nearest' });
+    } else {
+      trigger.removeAttribute('aria-activedescendant');
+    }
+  }
+
+  function syncSelectedVisual() {
+    const selected = options.find(opt => opt.value === currentValue) || options[0];
+    labelEl.textContent = selected ? selected.label : '';
+    const items = listbox.querySelectorAll('.fused-select-option');
+    items.forEach((el, idx) => {
+      const isSelected = options[idx]?.value === currentValue;
+      el.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+    });
+  }
+
+  function setOptions(nextOptions) {
+    options = nextOptions;
+    const fragment = document.createDocumentFragment();
+    options.forEach((opt, idx) => {
+      const li = document.createElement('li');
+      li.id = `${listbox.id}-opt-${idx}`;
+      li.className = 'fused-select-option';
+      li.setAttribute('role', 'option');
+      li.setAttribute('aria-selected', opt.value === currentValue ? 'true' : 'false');
+      li.dataset.value = opt.value;
+
+      const check = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      check.setAttribute('class', 'fused-select-check');
+      check.setAttribute('viewBox', '0 0 24 24');
+      check.setAttribute('fill', 'none');
+      check.setAttribute('stroke', 'currentColor');
+      check.setAttribute('stroke-width', '2.5');
+      check.setAttribute('stroke-linecap', 'round');
+      check.setAttribute('stroke-linejoin', 'round');
+      check.setAttribute('aria-hidden', 'true');
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', 'M20 6 9 17l-5-5');
+      check.append(path);
+
+      const text = document.createElement('span');
+      text.className = 'fused-select-option-text';
+      text.textContent = opt.label;
+
+      li.append(check, text);
+
+      li.addEventListener('mouseenter', () => {
+        activeIndex = idx;
+        syncActiveVisual();
+      });
+
+      li.addEventListener('mousedown', event => {
+        event.preventDefault();
+        selectIndex(idx);
+      });
+
+      fragment.append(li);
+    });
+    listbox.replaceChildren(fragment);
+    syncSelectedVisual();
+  }
+
+  function setValue(val) {
+    currentValue = val;
+    syncSelectedVisual();
+  }
+
+  function open() {
+    if (isOpen || !options.length) return;
+    closeAllFusedSelects(api);
+
+    // Decide downward vs dropup cleanly inside the drawer viewport so the card stays fused.
+    const anchorRect = anchorEl.getBoundingClientRect();
+    const boundsRect = drawerBody
+      ? drawerBody.getBoundingClientRect()
+      : { top: 0, bottom: window.innerHeight };
+    const spaceBelow = boundsRect.bottom - anchorRect.bottom - 10;
+    const spaceAbove = anchorRect.top - boundsRect.top - 10;
+    const estimatedHeight = Math.min(options.length * 34 + 12, 248);
+    const shouldDropup = spaceBelow < estimatedHeight && spaceAbove > spaceBelow;
+
+    shell.classList.toggle('is-dropup', shouldDropup);
+    shell.classList.add('is-open');
+    listbox.hidden = false;
+    trigger.setAttribute('aria-expanded', 'true');
+    isOpen = true;
+
+    activeIndex = Math.max(
+      0,
+      options.findIndex(opt => opt.value === currentValue)
+    );
+    syncActiveVisual();
+  }
+
+  function close({ restoreFocus = false } = {}) {
+    if (!isOpen) return;
+    isOpen = false;
+    activeIndex = -1;
+    shell.classList.remove('is-open', 'is-dropup');
+    listbox.hidden = true;
+    trigger.setAttribute('aria-expanded', 'false');
+    trigger.removeAttribute('aria-activedescendant');
+    if (restoreFocus) {
+      trigger.focus();
+    }
+  }
+
+  function selectIndex(idx) {
+    const opt = options[idx];
+    if (!opt) return;
+    const changed = opt.value !== currentValue;
+    currentValue = opt.value;
+    syncSelectedVisual();
+    close({ restoreFocus: true });
+    if (changed) {
+      onChange(currentValue);
+    }
+  }
+
+  trigger.addEventListener('click', event => {
+    event.stopPropagation();
+    if (isOpen) {
+      close();
+    } else {
+      open();
+    }
+  });
+
+  trigger.addEventListener('keydown', event => {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      if (!isOpen) {
+        open();
+      } else {
+        activeIndex = (activeIndex + 1) % options.length;
+        syncActiveVisual();
+      }
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (!isOpen) {
+        open();
+      } else {
+        activeIndex = (activeIndex - 1 + options.length) % options.length;
+        syncActiveVisual();
+      }
+    } else if (event.key === 'Home' && isOpen) {
+      event.preventDefault();
+      activeIndex = 0;
+      syncActiveVisual();
+    } else if (event.key === 'End' && isOpen) {
+      event.preventDefault();
+      activeIndex = options.length - 1;
+      syncActiveVisual();
+    } else if ((event.key === 'Enter' || event.key === ' ') && isOpen) {
+      event.preventDefault();
+      if (activeIndex >= 0) {
+        selectIndex(activeIndex);
+      } else {
+        close({ restoreFocus: true });
+      }
+    } else if (event.key === 'Escape' && isOpen) {
+      event.preventDefault();
+      event.stopPropagation();
+      close({ restoreFocus: true });
+    } else if (event.key === 'Tab' && isOpen) {
+      close();
+    }
+  });
+
+  const api = {
+    anchorEl,
+    setOptions,
+    setValue,
+    open,
+    close,
+    isOpen: () => isOpen,
+  };
+  fusedSelectInstances.add(api);
+  return api;
+}
+
+const searchEngineSelect = createFusedSelect(searchEngineSelectEl, value => {
+  searchStatus.textContent = '';
+  customSearchError.textContent = '';
+  suggestionPermError.textContent = '';
+  cancelPendingSuggestionFetch();
+  closeSuggestions();
+  updateSettings({ searchEngine: value }, { immediate: true });
+  if (value === 'custom') {
+    customSearchInput.focus();
+  }
+});
+
+const suggestionSourceSelect = createFusedSelect(suggestionSourceSelectEl, value => {
+  suggestionPermError.textContent = '';
+  cancelPendingSuggestionFetch();
+  closeSuggestions();
+  updateSettings({ suggestionProvider: value }, { immediate: true });
+});
+
 function renderSearchEngineOptions() {
-  searchEngineSelect.innerHTML = '';
-  for (const engine of THEME.SEARCH_ENGINES) {
-    const option = document.createElement('option');
-    option.value = engine.id;
-    option.textContent = t(engine.nameKey, engine.fallbackName);
-    searchEngineSelect.append(option);
+  searchEngineSelect.setOptions(
+    THEME.SEARCH_ENGINES.map(engine => ({
+      value: engine.id,
+      label: t(engine.nameKey, engine.fallbackName),
+    }))
+  );
+}
+
+function renderSuggestionSourceOptions() {
+  suggestionSourceSelect.setOptions(
+    THEME.SUGGESTION_PROVIDERS.map(provider => ({
+      value: provider.id,
+      label: t(provider.nameKey, provider.fallbackName),
+    }))
+  );
+}
+
+// Optional permissions helpers
+function hasPermission(name) {
+  return grantedPerms.permissions.has(name);
+}
+
+function hasOrigin(origin) {
+  return grantedPerms.origins.has(origin);
+}
+
+function getEffectiveSuggestionProvider(settings) {
+  const id = THEME.getEffectiveSuggestionProviderId(settings);
+  return THEME.SUGGESTION_PROVIDERS.find(p => p.id === id) || THEME.SUGGESTION_PROVIDERS[0];
+}
+
+async function refreshGrantedPermissions() {
+  if (!globalThis.chrome?.permissions?.getAll) return;
+  try {
+    const all = await chrome.permissions.getAll();
+    grantedPerms.permissions.clear();
+    grantedPerms.origins.clear();
+    for (const p of all.permissions || []) grantedPerms.permissions.add(p);
+    for (const o of all.origins || []) grantedPerms.origins.add(o);
+  } catch {
+    // Ignore outside extension context.
+  }
+}
+
+// Must be called inside a user-gesture handler with NO await before it.
+async function requestOptionalPermissions({ permissions = [], origins = [] }) {
+  if (!globalThis.chrome?.permissions?.request) {
+    return false;
+  }
+  const missingPerms = permissions.filter(p => !hasPermission(p));
+  const missingOrigins = origins.filter(o => !hasOrigin(o));
+  if (missingPerms.length === 0 && missingOrigins.length === 0) {
+    return true;
+  }
+  const req = {};
+  if (missingPerms.length > 0) req.permissions = missingPerms;
+  if (missingOrigins.length > 0) req.origins = missingOrigins;
+  try {
+    const granted = await chrome.permissions.request(req);
+    if (granted) {
+      for (const p of missingPerms) grantedPerms.permissions.add(p);
+      for (const o of missingOrigins) grantedPerms.origins.add(o);
+    }
+    return Boolean(granted);
+  } catch {
+    return false;
+  }
+}
+
+async function revokeAllOptionalPermissions() {
+  if (!globalThis.chrome?.permissions?.remove) return;
+  const optionalPermNames = ['topSites', 'favicon'].filter(p => hasPermission(p));
+  const optionalOrigins = THEME.SUGGESTION_PROVIDERS.map(p => p.origin).filter(o => hasOrigin(o));
+  if (optionalPermNames.length === 0 && optionalOrigins.length === 0) return;
+
+  const payload = {};
+  if (optionalPermNames.length > 0) payload.permissions = optionalPermNames;
+  if (optionalOrigins.length > 0) payload.origins = optionalOrigins;
+  try {
+    const removed = await chrome.permissions.remove(payload);
+    if (removed) {
+      for (const p of optionalPermNames) grantedPerms.permissions.delete(p);
+      for (const o of optionalOrigins) grantedPerms.origins.delete(o);
+    }
+  } catch {
+    // Ignore permission removal errors.
+  }
+}
+
+// Toast helper (with undo support)
+function hideToast() {
+  if (toastTimer) {
+    clearTimeout(toastTimer);
+    toastTimer = null;
+  }
+  toastUndoAction = null;
+  actionToast.hidden = true;
+}
+
+function showToast(message, onUndo = null) {
+  if (toastTimer) {
+    clearTimeout(toastTimer);
+    toastTimer = null;
+  }
+  actionToastText.textContent = message;
+  toastUndoAction = typeof onUndo === 'function' ? onUndo : null;
+  actionToastUndoBtn.hidden = !toastUndoAction;
+  actionToast.hidden = false;
+  toastTimer = setTimeout(() => {
+    hideToast();
+  }, TOAST_DURATION_MS);
+}
+
+actionToastUndoBtn.addEventListener('click', () => {
+  const fn = toastUndoAction;
+  hideToast();
+  if (fn) fn();
+});
+
+// Shortcuts helpers (Hybrid: Pinned manual shortcuts + Top Sites auto-fill)
+function generateShortcutId() {
+  if (globalThis.crypto?.randomUUID) {
+    return `sc_${crypto.randomUUID().slice(0, 8)}`;
+  }
+  return `sc_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+}
+
+function getMonogramChar(title, url) {
+  const cleanTitle = String(title || '').trim();
+  if (cleanTitle) {
+    const first = Array.from(cleanTitle)[0];
+    if (first) return first.toUpperCase();
+  }
+  try {
+    const host = new URL(url).hostname.replace(/^www\./, '');
+    return (host[0] || '?').toUpperCase();
+  } catch {
+    return '?';
+  }
+}
+
+function buildFaviconUrl(pageUrl) {
+  if (!hasPermission('favicon') || !globalThis.chrome?.runtime?.getURL) {
+    return null;
+  }
+  return chrome.runtime.getURL(`/_favicon/?pageUrl=${encodeURIComponent(pageUrl)}&size=32`);
+}
+
+async function loadTopSites() {
+  if (!currentSettings.showShortcuts || !currentSettings.fillWithTopSites || !hasPermission('topSites')) {
+    cachedTopSites = [];
+    return;
+  }
+  if (!globalThis.chrome?.topSites?.get) {
+    cachedTopSites = [];
+    return;
+  }
+  try {
+    const sites = await chrome.topSites.get();
+    cachedTopSites = Array.isArray(sites) ? sites : [];
+  } catch {
+    cachedTopSites = [];
+  }
+}
+
+function computeShortcutSlots(settings) {
+  const max = settings.maxShortcuts;
+  const pinned = settings.customShortcuts.slice(0, max).map(item => ({
+    ...item,
+    kind: 'custom',
+  }));
+
+  const canAddMore = settings.customShortcuts.length < max;
+  const topSitesActive = settings.fillWithTopSites && hasPermission('topSites');
+
+  let topSitesList = [];
+  if (topSitesActive && pinned.length < max) {
+    const excludedKeys = new Set();
+    for (const item of settings.customShortcuts) {
+      excludedKeys.add(THEME.canonicalizeUrlKey(item.url));
+    }
+    for (const hiddenUrl of settings.hiddenTopSites) {
+      excludedKeys.add(THEME.canonicalizeUrlKey(hiddenUrl));
+    }
+
+    const filtered = [];
+    for (const site of cachedTopSites) {
+      const check = THEME.normalizeShortcutUrl(site?.url);
+      if (!check.valid) continue;
+      const key = THEME.canonicalizeUrlKey(check.url);
+      if (excludedKeys.has(key)) continue;
+      excludedKeys.add(key);
+      const title = (typeof site.title === 'string' && site.title.trim())
+        ? site.title.trim()
+        : check.hostname.replace(/^www\./, '');
+      filtered.push({
+        id: `ts_${key}`,
+        title,
+        url: check.url,
+        kind: 'top_site',
+      });
+    }
+
+    // Reserve 1 slot for the "+ Add shortcut" tile when max >= 2 and manual shortcuts aren't full.
+    const reserveAddSlot = canAddMore && max >= 2 ? 1 : 0;
+    const budget = Math.max(0, max - pinned.length - reserveAddSlot);
+    topSitesList = filtered.slice(0, budget);
+  }
+
+  const items = [...pinned, ...topSitesList];
+  const showAddTile = canAddMore && items.length < max;
+  return { items, pinnedCount: pinned.length, showAddTile };
+}
+
+function closeShortcutMenu() {
+  if (activeMenuContext?.triggerBtn) {
+    activeMenuContext.triggerBtn.setAttribute('aria-expanded', 'false');
+  }
+  activeMenuContext = null;
+  shortcutMenu.hidden = true;
+}
+
+function openShortcutMenu(item, indexInPinned, totalPinned, triggerBtn) {
+  if (activeMenuContext?.triggerBtn === triggerBtn && !shortcutMenu.hidden) {
+    closeShortcutMenu();
+    return;
+  }
+  closeShortcutMenu();
+  activeMenuContext = { item, indexInPinned, totalPinned, triggerBtn };
+  triggerBtn.setAttribute('aria-expanded', 'true');
+
+  const isCustom = item.kind === 'custom';
+  menuEditBtn.hidden = !isCustom;
+  menuPinBtn.hidden = isCustom;
+  menuMovePrevBtn.hidden = !isCustom || indexInPinned <= 0;
+  menuMoveNextBtn.hidden = !isCustom || indexInPinned >= totalPinned - 1;
+  menuRemoveBtn.textContent = isCustom
+    ? t('remove_shortcut', 'Remove')
+    : t('hide_site', 'Hide site');
+
+  shortcutMenu.hidden = false;
+  const rect = triggerBtn.getBoundingClientRect();
+  const menuRect = shortcutMenu.getBoundingClientRect();
+  const margin = 8;
+  let left = rect.right - menuRect.width;
+  if (left < margin) left = margin;
+  if (left + menuRect.width > window.innerWidth - margin) {
+    left = window.innerWidth - menuRect.width - margin;
+  }
+  let top = rect.bottom + 4;
+  if (top + menuRect.height > window.innerHeight - margin) {
+    top = Math.max(margin, rect.top - menuRect.height - 4);
+  }
+  shortcutMenu.style.left = `${Math.round(left)}px`;
+  shortcutMenu.style.top = `${Math.round(top)}px`;
+
+  const firstVisible = Array.from(shortcutMenu.querySelectorAll('.shortcut-menu-item')).find(
+    btn => !btn.hidden
+  );
+  firstVisible?.focus();
+}
+
+function clearDragIndicators() {
+  for (const el of shortcutsGrid.querySelectorAll('.drop-before, .drop-after, .is-dragging')) {
+    el.classList.remove('drop-before', 'drop-after', 'is-dragging');
+  }
+  dropTargetId = null;
+}
+
+function reorderCustomShortcuts(sourceId, targetId, position) {
+  if (!sourceId || !targetId || sourceId === targetId) return;
+  const list = [...currentSettings.customShortcuts];
+  const fromIndex = list.findIndex(item => item.id === sourceId);
+  if (fromIndex === -1) return;
+  const [moved] = list.splice(fromIndex, 1);
+  const toIndex = list.findIndex(item => item.id === targetId);
+  if (toIndex === -1) return;
+  const insertAt = position === 'after' ? toIndex + 1 : toIndex;
+  list.splice(insertAt, 0, moved);
+  updateSettings({ customShortcuts: list }, { immediate: true });
+}
+
+function moveCustomShortcutByOffset(shortcutId, offset) {
+  const list = [...currentSettings.customShortcuts];
+  const fromIndex = list.findIndex(item => item.id === shortcutId);
+  const targetIndex = fromIndex + offset;
+  if (fromIndex === -1 || targetIndex < 0 || targetIndex >= list.length) return;
+  const [moved] = list.splice(fromIndex, 1);
+  list.splice(targetIndex, 0, moved);
+  updateSettings({ customShortcuts: list }, { immediate: true });
+}
+
+function createShortcutIconElement(item) {
+  const wrap = document.createElement('span');
+  wrap.className = 'shortcut-icon-wrap';
+  wrap.setAttribute('aria-hidden', 'true');
+
+  const createMonogram = () => {
+    const mono = document.createElement('span');
+    mono.className = 'shortcut-monogram';
+    mono.textContent = getMonogramChar(item.title, item.url);
+    return mono;
+  };
+
+  const faviconUrl = buildFaviconUrl(item.url);
+  if (faviconUrl) {
+    const img = document.createElement('img');
+    img.className = 'shortcut-favicon';
+    img.alt = '';
+    img.loading = 'lazy';
+    img.src = faviconUrl;
+    img.addEventListener('error', () => {
+      wrap.replaceChildren(createMonogram());
+    });
+    wrap.append(img);
+  } else {
+    wrap.append(createMonogram());
+  }
+  return wrap;
+}
+
+function renderShortcuts(settings) {
+  shortcutsSection.hidden = !settings.showShortcuts;
+  if (!settings.showShortcuts) {
+    closeShortcutMenu();
+    return;
+  }
+
+  const { items, pinnedCount, showAddTile } = computeShortcutSlots(settings);
+  const fragment = document.createDocumentFragment();
+
+  items.forEach((item, index) => {
+    const tile = document.createElement('div');
+    tile.className = 'shortcut-tile';
+    tile.setAttribute('role', 'listitem');
+    tile.dataset.shortcutKind = item.kind;
+    tile.dataset.shortcutId = item.id;
+
+    const isCustom = item.kind === 'custom';
+    if (isCustom) {
+      tile.draggable = true;
+      tile.addEventListener('dragstart', event => {
+        draggedShortcutId = item.id;
+        closeShortcutMenu();
+        if (event.dataTransfer) {
+          event.dataTransfer.effectAllowed = 'move';
+          event.dataTransfer.setData('text/plain', item.id);
+        }
+        requestAnimationFrame(() => tile.classList.add('is-dragging'));
+      });
+
+      tile.addEventListener('dragover', event => {
+        if (!draggedShortcutId || draggedShortcutId === item.id) return;
+        event.preventDefault();
+        if (event.dataTransfer) {
+          event.dataTransfer.dropEffect = 'move';
+        }
+        const rect = tile.getBoundingClientRect();
+        const nextPos = event.clientX < rect.left + rect.width / 2 ? 'before' : 'after';
+        if (dropTargetId !== item.id || dropPosition !== nextPos) {
+          for (const el of shortcutsGrid.querySelectorAll('.drop-before, .drop-after')) {
+            el.classList.remove('drop-before', 'drop-after');
+          }
+          dropTargetId = item.id;
+          dropPosition = nextPos;
+          tile.classList.add(nextPos === 'before' ? 'drop-before' : 'drop-after');
+        }
+      });
+
+      tile.addEventListener('drop', event => {
+        if (!draggedShortcutId || draggedShortcutId === item.id) return;
+        event.preventDefault();
+        const sourceId = draggedShortcutId;
+        const targetId = item.id;
+        const pos = dropPosition;
+        draggedShortcutId = null;
+        clearDragIndicators();
+        reorderCustomShortcuts(sourceId, targetId, pos);
+      });
+
+      tile.addEventListener('dragend', () => {
+        draggedShortcutId = null;
+        clearDragIndicators();
+      });
+    }
+
+    const link = document.createElement('a');
+    link.className = 'shortcut-link';
+    link.href = item.url;
+    link.title = item.title;
+    link.draggable = false;
+
+    const titleSpan = document.createElement('span');
+    titleSpan.className = 'shortcut-title';
+    titleSpan.textContent = item.title;
+
+    link.append(createShortcutIconElement(item), titleSpan);
+
+    const moreBtn = document.createElement('button');
+    moreBtn.type = 'button';
+    moreBtn.className = 'shortcut-more-btn';
+    moreBtn.setAttribute('aria-haspopup', 'menu');
+    moreBtn.setAttribute('aria-expanded', 'false');
+    moreBtn.setAttribute('aria-label', t('shortcut_more_actions', 'More actions for $1', [item.title]));
+    moreBtn.innerHTML =
+      '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.75"/><circle cx="12" cy="12" r="1.75"/><circle cx="12" cy="19" r="1.75"/></svg>';
+    moreBtn.addEventListener('click', event => {
+      event.preventDefault();
+      event.stopPropagation();
+      openShortcutMenu(item, index, pinnedCount, moreBtn);
+    });
+
+    tile.append(link, moreBtn);
+    fragment.append(tile);
+  });
+
+  if (showAddTile) {
+    const addTile = document.createElement('div');
+    addTile.className = 'shortcut-tile';
+    addTile.setAttribute('role', 'listitem');
+
+    const addBtn = document.createElement('button');
+    addBtn.type = 'button';
+    addBtn.className = 'shortcut-add-btn';
+    addBtn.setAttribute('aria-label', t('add_shortcut', 'Add shortcut'));
+
+    const iconWrap = document.createElement('span');
+    iconWrap.className = 'shortcut-icon-wrap';
+    iconWrap.setAttribute('aria-hidden', 'true');
+    iconWrap.innerHTML =
+      '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>';
+
+    const labelSpan = document.createElement('span');
+    labelSpan.className = 'shortcut-title';
+    labelSpan.textContent = t('add_shortcut', 'Add shortcut');
+
+    addBtn.append(iconWrap, labelSpan);
+    addBtn.addEventListener('click', () => openShortcutDialog(null));
+    addTile.append(addBtn);
+    fragment.append(addTile);
+  }
+
+  shortcutsGrid.replaceChildren(fragment);
+}
+
+function openShortcutDialog(shortcut = null) {
+  closeShortcutMenu();
+  editingShortcutId = shortcut ? shortcut.id : null;
+  shortcutDialogTitle.textContent = shortcut
+    ? t('edit_shortcut', 'Edit shortcut')
+    : t('add_shortcut', 'Add shortcut');
+  shortcutNameInput.value = shortcut ? shortcut.title : '';
+  shortcutUrlInput.value = shortcut ? shortcut.url : '';
+  shortcutDialogError.textContent = '';
+
+  if (!shortcutDialog.open) {
+    shortcutDialog.showModal();
+  }
+  shortcutUrlInput.focus();
+}
+
+function closeShortcutDialog() {
+  editingShortcutId = null;
+  shortcutDialogError.textContent = '';
+  if (shortcutDialog.open) {
+    shortcutDialog.close();
+  }
+}
+
+// Search suggestions UI & fetch controller
+function closeSuggestions({ restoreOriginal = false } = {}) {
+  if (restoreOriginal && highlightedSuggestionIndex !== -1) {
+    searchInput.value = originalTypedQuery;
+  }
+  activeSuggestions = [];
+  highlightedSuggestionIndex = -1;
+  searchSuggestionsList.hidden = true;
+  searchSuggestionsList.replaceChildren();
+  searchBoxWrap.classList.remove('is-open');
+  searchInput.setAttribute('aria-expanded', 'false');
+  searchInput.removeAttribute('aria-activedescendant');
+}
+
+function cancelPendingSuggestionFetch({ abortInFlight = true } = {}) {
+  if (suggestDebounceTimer) {
+    clearTimeout(suggestDebounceTimer);
+    suggestDebounceTimer = null;
+  }
+  if (abortInFlight) {
+    for (const controller of activeSuggestControllers) {
+      controller.abort();
+    }
+    activeSuggestControllers.clear();
+  }
+  suggestRequestSeq += 1;
+}
+
+function warmSuggestionConnection(settings = currentSettings) {
+  if (!settings.showSearch || !settings.showSearchSuggestions) return;
+  const provider = getEffectiveSuggestionProvider(settings);
+  if (provider && hasOrigin(provider.origin)) {
+    SUGGESTIONS.preconnect(provider.id);
+  }
+}
+
+function createSuggestionContent(suggestion, query) {
+  const textSpan = document.createElement('span');
+  textSpan.className = 'suggestion-text';
+  const trimmedQuery = query.trim();
+  if (
+    trimmedQuery &&
+    suggestion.toLowerCase().startsWith(trimmedQuery.toLowerCase())
+  ) {
+    const matchSpan = document.createElement('span');
+    matchSpan.className = 'suggestion-match';
+    matchSpan.textContent = suggestion.slice(0, trimmedQuery.length);
+
+    const restSpan = document.createElement('span');
+    restSpan.className = 'suggestion-rest';
+    restSpan.textContent = suggestion.slice(trimmedQuery.length);
+    textSpan.append(matchSpan, restSpan);
+  } else {
+    const restSpan = document.createElement('span');
+    restSpan.className = 'suggestion-rest';
+    restSpan.textContent = suggestion;
+    textSpan.append(restSpan);
+  }
+  return textSpan;
+}
+
+function renderSuggestions(items, query) {
+  activeSuggestions = items;
+  highlightedSuggestionIndex = -1;
+  searchInput.removeAttribute('aria-activedescendant');
+
+  if (!items.length || document.activeElement !== searchInput) {
+    searchSuggestionsList.hidden = true;
+    searchSuggestionsList.replaceChildren();
+    searchBoxWrap.classList.remove('is-open');
+    searchInput.setAttribute('aria-expanded', 'false');
+    return;
+  }
+
+  const fragment = document.createDocumentFragment();
+  items.forEach((suggestion, index) => {
+    const li = document.createElement('li');
+    li.id = `search-suggestion-${index}`;
+    li.className = 'suggestion-item';
+    li.setAttribute('role', 'option');
+    li.setAttribute('aria-selected', 'false');
+
+    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    icon.setAttribute('class', 'suggestion-icon');
+    icon.setAttribute('width', '18');
+    icon.setAttribute('height', '18');
+    icon.setAttribute('viewBox', '0 0 24 24');
+    icon.setAttribute('fill', 'none');
+    icon.setAttribute('stroke', 'currentColor');
+    icon.setAttribute('stroke-width', '2');
+    icon.setAttribute('stroke-linecap', 'round');
+    icon.setAttribute('stroke-linejoin', 'round');
+    icon.setAttribute('aria-hidden', 'true');
+    const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    circle.setAttribute('cx', '11');
+    circle.setAttribute('cy', '11');
+    circle.setAttribute('r', '7');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', 'm20 20-3.5-3.5');
+    icon.append(circle, path);
+
+    li.append(icon, createSuggestionContent(suggestion, query));
+
+    li.addEventListener('mouseenter', () => {
+      updateHighlightedSuggestion(index, { syncInput: false });
+    });
+
+    li.addEventListener('mousedown', event => {
+      event.preventDefault();
+      searchInput.value = suggestion;
+      closeSuggestions();
+      searchForm.requestSubmit();
+    });
+
+    fragment.append(li);
+  });
+
+  searchSuggestionsList.replaceChildren(fragment);
+  searchSuggestionsList.hidden = false;
+  searchBoxWrap.classList.add('is-open');
+  searchInput.setAttribute('aria-expanded', 'true');
+}
+
+function updateHighlightedSuggestion(nextIndex, { syncInput = true } = {}) {
+  if (!activeSuggestions.length) return;
+  if (highlightedSuggestionIndex === -1 && nextIndex !== -1 && syncInput) {
+    originalTypedQuery = searchInput.value;
+  }
+
+  highlightedSuggestionIndex = nextIndex;
+  const optionEls = searchSuggestionsList.querySelectorAll('.suggestion-item');
+  optionEls.forEach((el, idx) => {
+    const selected = idx === highlightedSuggestionIndex;
+    el.setAttribute('aria-selected', selected ? 'true' : 'false');
+  });
+
+  if (highlightedSuggestionIndex === -1) {
+    searchInput.removeAttribute('aria-activedescendant');
+    if (syncInput) {
+      searchInput.value = originalTypedQuery;
+    }
+  } else {
+    const activeId = `search-suggestion-${highlightedSuggestionIndex}`;
+    searchInput.setAttribute('aria-activedescendant', activeId);
+    if (syncInput) {
+      searchInput.value = activeSuggestions[highlightedSuggestionIndex];
+    }
+  }
+}
+
+async function executeSuggestionFetch(provider, query, seq) {
+  lastSuggestFetchAt = performance.now();
+  // Cap concurrent in-flight requests to avoid flooding while allowing recent prefix responses to populate cache.
+  while (activeSuggestControllers.size >= 2) {
+    const oldest = activeSuggestControllers.values().next().value;
+    if (!oldest) break;
+    oldest.abort();
+    activeSuggestControllers.delete(oldest);
+  }
+
+  const controller = new AbortController();
+  activeSuggestControllers.add(controller);
+  try {
+    const list = await SUGGESTIONS.fetchSuggestions(provider.id, query, {
+      signal: controller.signal,
+    });
+    if (controller.signal.aborted) return;
+
+    const currentQuery = searchInput.value.trim();
+    if (!currentQuery) return;
+
+    if (seq === suggestRequestSeq && currentQuery === query) {
+      lastRenderedSuggestSeq = seq;
+      renderSuggestions(list, query);
+    } else if (seq > lastRenderedSuggestSeq && currentQuery.toLowerCase().startsWith(query.toLowerCase())) {
+      // Earlier prefix returned before the latest request finished: show matching items immediately.
+      const filtered = SUGGESTIONS.filterMatchingSuggestions(list, currentQuery);
+      if (filtered.length > 0) {
+        lastRenderedSuggestSeq = seq;
+        renderSuggestions(filtered, currentQuery);
+      }
+    }
+  } catch {
+    if (seq === suggestRequestSeq) {
+      closeSuggestions();
+    }
+  } finally {
+    activeSuggestControllers.delete(controller);
+  }
+}
+
+function scheduleSuggestionFetch(rawQuery) {
+  if (suggestDebounceTimer) {
+    clearTimeout(suggestDebounceTimer);
+    suggestDebounceTimer = null;
+  }
+
+  if (!currentSettings.showSearch || !currentSettings.showSearchSuggestions || isComposing) {
+    cancelPendingSuggestionFetch({ abortInFlight: true });
+    closeSuggestions();
+    return;
+  }
+
+  const provider = getEffectiveSuggestionProvider(currentSettings);
+  if (!provider || !hasOrigin(provider.origin)) {
+    cancelPendingSuggestionFetch({ abortInFlight: true });
+    closeSuggestions();
+    return;
+  }
+
+  const query = rawQuery.trim();
+  if (!query || query.length > 200 || SUGGESTIONS.looksLikeUrl(query)) {
+    cancelPendingSuggestionFetch({ abortInFlight: true });
+    closeSuggestions();
+    return;
+  }
+
+  suggestRequestSeq += 1;
+  const seq = suggestRequestSeq;
+
+  // 1. Instant 0ms synchronous cache hit (e.g. backspace or re-focus)
+  const exactCached = SUGGESTIONS.getCachedSuggestions(provider.id, query);
+  if (exactCached) {
+    lastRenderedSuggestSeq = seq;
+    renderSuggestions(exactCached, query);
+    return;
+  }
+
+  // 2. Optimistic 0ms prefix filtering while fresh network suggestions are fetched
+  const prefixFallback = SUGGESTIONS.getCachedPrefixFallback(provider.id, query);
+  if (prefixFallback.length > 0) {
+    renderSuggestions(prefixFallback, query);
+  } else if (activeSuggestions.length > 0) {
+    const filteredCurrent = SUGGESTIONS.filterMatchingSuggestions(activeSuggestions, query);
+    if (filteredCurrent.length > 0) {
+      renderSuggestions(filteredCurrent, query);
+    }
+  }
+
+  // 3. Leading-edge immediate fetch after idle; crisp 45ms coalesce during rapid typing
+  const elapsed = performance.now() - lastSuggestFetchAt;
+  if (elapsed >= SUGGEST_LEADING_IDLE_MS) {
+    executeSuggestionFetch(provider, query, seq);
+  } else {
+    suggestDebounceTimer = setTimeout(() => {
+      suggestDebounceTimer = null;
+      if (seq !== suggestRequestSeq) return;
+      executeSuggestionFetch(provider, query, seq);
+    }, SUGGEST_COALESCE_MS);
   }
 }
 
@@ -546,7 +1567,7 @@ function syncUiFromSettings(settings) {
   searchForm.hidden = !settings.showSearch;
   searchStatus.hidden = !settings.showSearch;
   searchControls.hidden = !settings.showSearch;
-  searchEngineSelect.value = settings.searchEngine;
+  searchEngineSelect.setValue(settings.searchEngine);
   customSearchWrap.hidden = settings.searchEngine !== 'custom';
   if (document.activeElement !== customSearchInput) {
     customSearchInput.value = settings.customSearchUrl;
@@ -555,9 +1576,58 @@ function syncUiFromSettings(settings) {
     customSearchError.textContent = '';
   }
 
+  // Search suggestions controls
+  showSuggestionsToggle.checked = settings.showSearchSuggestions;
+  const needsSourcePicker =
+    settings.showSearchSuggestions && THEME.engineNeedsSuggestionSource(settings.searchEngine);
+  suggestionSourceWrap.hidden = !needsSourcePicker;
+  suggestionSourceSelect.setValue(settings.suggestionProvider);
+
+  const effectiveProvider = getEffectiveSuggestionProvider(settings);
+  const effectiveProviderName = t(effectiveProvider.nameKey, effectiveProvider.fallbackName);
+  const missingSuggestionOrigin =
+    settings.showSearchSuggestions && !hasOrigin(effectiveProvider.origin);
+  suggestionPermBanner.hidden = !missingSuggestionOrigin;
+  if (missingSuggestionOrigin) {
+    suggestionPermText.textContent = t(
+      'suggestion_perm_needed',
+      'Allow access to $1 to show suggestions.',
+      [effectiveProviderName]
+    );
+  }
+  if (!settings.showSearchSuggestions) {
+    suggestionPermError.textContent = '';
+    cancelPendingSuggestionFetch();
+    closeSuggestions();
+  }
+
   const searchLabel = getSearchPlaceholder(settings);
   searchInput.placeholder = searchLabel;
   searchInput.setAttribute('aria-label', searchLabel);
+
+  // Shortcuts controls & grid
+  showShortcutsToggle.checked = settings.showShortcuts;
+  shortcutsControls.hidden = !settings.showShortcuts;
+  if (document.activeElement !== maxShortcutsInput) {
+    maxShortcutsInput.value = String(settings.maxShortcuts);
+  }
+  maxShortcutsDecBtn.disabled = settings.maxShortcuts <= THEME.MAX_SHORTCUTS_MIN;
+  maxShortcutsIncBtn.disabled = settings.maxShortcuts >= THEME.MAX_SHORTCUTS_MAX;
+  if (document.activeElement !== shortcutsPerRowInput) {
+    shortcutsPerRowInput.value = String(settings.shortcutsPerRow);
+  }
+  shortcutsPerRowDecBtn.disabled = settings.shortcutsPerRow <= THEME.SHORTCUTS_PER_ROW_MIN;
+  shortcutsPerRowIncBtn.disabled = settings.shortcutsPerRow >= THEME.SHORTCUTS_PER_ROW_MAX;
+  const topSitesGranted = hasPermission('topSites');
+  fillTopSitesToggle.checked = settings.fillWithTopSites && topSitesGranted;
+  drawerAddShortcutBtn.disabled = settings.customShortcuts.length >= settings.maxShortcuts;
+  grantFaviconBtn.hidden = hasPermission('favicon');
+  restoreTopSitesBtn.hidden =
+    !(settings.fillWithTopSites && topSitesGranted && settings.hiddenTopSites.length > 0);
+  if (!settings.showShortcuts) {
+    shortcutsPermError.textContent = '';
+  }
+  renderShortcuts(settings);
 
   // Background
   syncBackgroundDisplay(settings);
@@ -695,6 +1765,7 @@ bgRemoveBtn.addEventListener('click', async () => {
 
 bgDimSlider.addEventListener('input', () => {
   const dim = Number(bgDimSlider.value);
+  bgDimSlider.style.setProperty('--slider-pct', `${(dim / 65) * 100}%`);
   bgDimValue.textContent = `${dim}%`;
   updateSettings({ backgroundDim: dim }, { immediate: false });
 });
@@ -722,19 +1793,15 @@ greetingResetBtn.addEventListener('click', () => {
   greetingInput.focus();
 });
 
-// Search box visibility & engine handlers
+// Search box visibility, engine & suggestions handlers
 showSearchToggle.addEventListener('change', () => {
   searchStatus.textContent = '';
-  updateSettings({ showSearch: showSearchToggle.checked }, { immediate: true });
-});
-
-searchEngineSelect.addEventListener('change', () => {
-  searchStatus.textContent = '';
-  customSearchError.textContent = '';
-  updateSettings({ searchEngine: searchEngineSelect.value }, { immediate: true });
-  if (searchEngineSelect.value === 'custom') {
-    customSearchInput.focus();
+  if (!showSearchToggle.checked) {
+    cancelPendingSuggestionFetch();
+    closeSuggestions();
+    closeAllFusedSelects();
   }
+  updateSettings({ showSearch: showSearchToggle.checked }, { immediate: true });
 });
 
 customSearchInput.addEventListener('input', () => {
@@ -760,18 +1827,362 @@ customSearchInput.addEventListener('blur', () => {
   updateSettings({ customSearchUrl: value }, { immediate: true });
 });
 
-// Reset all handler
+showSuggestionsToggle.addEventListener('change', async () => {
+  suggestionPermError.textContent = '';
+  if (!showSuggestionsToggle.checked) {
+    cancelPendingSuggestionFetch();
+    closeSuggestions();
+    SUGGESTIONS.clearCache();
+    updateSettings({ showSearchSuggestions: false }, { immediate: true });
+    return;
+  }
+
+  const provider = getEffectiveSuggestionProvider(currentSettings);
+  if (hasOrigin(provider.origin)) {
+    updateSettings({ showSearchSuggestions: true }, { immediate: true });
+    warmSuggestionConnection(currentSettings);
+    return;
+  }
+
+  // Call permissions.request before any other await so the user gesture is preserved.
+  const granted = await requestOptionalPermissions({ origins: [provider.origin] });
+  if (granted) {
+    updateSettings({ showSearchSuggestions: true }, { immediate: true });
+    warmSuggestionConnection(currentSettings);
+  } else {
+    showSuggestionsToggle.checked = false;
+    suggestionPermError.textContent = t(
+      'permission_denied',
+      'Permission was not granted.'
+    );
+  }
+});
+
+suggestionGrantBtn.addEventListener('click', async () => {
+  suggestionPermError.textContent = '';
+  const provider = getEffectiveSuggestionProvider(currentSettings);
+  const granted = await requestOptionalPermissions({ origins: [provider.origin] });
+  if (granted) {
+    syncUiFromSettings(currentSettings);
+    warmSuggestionConnection(currentSettings);
+  } else {
+    suggestionPermError.textContent = t(
+      'permission_denied',
+      'Permission was not granted.'
+    );
+  }
+});
+
+// Shortcuts controls & modal/menu handlers
+showShortcutsToggle.addEventListener('change', async () => {
+  shortcutsPermError.textContent = '';
+  const enabled = showShortcutsToggle.checked;
+  updateSettings({ showShortcuts: enabled }, { immediate: true });
+  if (enabled && currentSettings.fillWithTopSites && hasPermission('topSites')) {
+    await loadTopSites();
+    renderShortcuts(currentSettings);
+  }
+});
+
+maxShortcutsDecBtn.addEventListener('click', () => {
+  const next = Math.max(THEME.MAX_SHORTCUTS_MIN, currentSettings.maxShortcuts - 1);
+  maxShortcutsInput.value = String(next);
+  updateSettings({ maxShortcuts: next }, { immediate: true });
+});
+
+maxShortcutsIncBtn.addEventListener('click', () => {
+  const next = Math.min(THEME.MAX_SHORTCUTS_MAX, currentSettings.maxShortcuts + 1);
+  maxShortcutsInput.value = String(next);
+  updateSettings({ maxShortcuts: next }, { immediate: true });
+});
+
+maxShortcutsInput.addEventListener('input', () => {
+  const raw = Number(maxShortcutsInput.value);
+  if (Number.isFinite(raw) && raw >= THEME.MAX_SHORTCUTS_MIN && raw <= THEME.MAX_SHORTCUTS_MAX) {
+    updateSettings({ maxShortcuts: Math.round(raw) }, { immediate: false });
+  }
+});
+
+maxShortcutsInput.addEventListener('change', () => {
+  const raw = Number(maxShortcutsInput.value);
+  const clamped = Number.isFinite(raw)
+    ? Math.min(THEME.MAX_SHORTCUTS_MAX, Math.max(THEME.MAX_SHORTCUTS_MIN, Math.round(raw)))
+    : currentSettings.maxShortcuts;
+  maxShortcutsInput.value = String(clamped);
+  updateSettings({ maxShortcuts: clamped }, { immediate: true });
+});
+
+shortcutsPerRowDecBtn.addEventListener('click', () => {
+  const next = Math.max(THEME.SHORTCUTS_PER_ROW_MIN, currentSettings.shortcutsPerRow - 1);
+  shortcutsPerRowInput.value = String(next);
+  updateSettings({ shortcutsPerRow: next }, { immediate: true });
+});
+
+shortcutsPerRowIncBtn.addEventListener('click', () => {
+  const next = Math.min(THEME.SHORTCUTS_PER_ROW_MAX, currentSettings.shortcutsPerRow + 1);
+  shortcutsPerRowInput.value = String(next);
+  updateSettings({ shortcutsPerRow: next }, { immediate: true });
+});
+
+shortcutsPerRowInput.addEventListener('input', () => {
+  const raw = Number(shortcutsPerRowInput.value);
+  if (
+    Number.isFinite(raw) &&
+    raw >= THEME.SHORTCUTS_PER_ROW_MIN &&
+    raw <= THEME.SHORTCUTS_PER_ROW_MAX
+  ) {
+    updateSettings({ shortcutsPerRow: Math.round(raw) }, { immediate: false });
+  }
+});
+
+shortcutsPerRowInput.addEventListener('change', () => {
+  const raw = Number(shortcutsPerRowInput.value);
+  const clamped = Number.isFinite(raw)
+    ? Math.min(
+        THEME.SHORTCUTS_PER_ROW_MAX,
+        Math.max(THEME.SHORTCUTS_PER_ROW_MIN, Math.round(raw))
+      )
+    : currentSettings.shortcutsPerRow;
+  shortcutsPerRowInput.value = String(clamped);
+  updateSettings({ shortcutsPerRow: clamped }, { immediate: true });
+});
+
+fillTopSitesToggle.addEventListener('change', async () => {
+  shortcutsPermError.textContent = '';
+  if (!fillTopSitesToggle.checked) {
+    cachedTopSites = [];
+    updateSettings({ fillWithTopSites: false }, { immediate: true });
+    return;
+  }
+
+  if (hasPermission('topSites')) {
+    updateSettings({ fillWithTopSites: true }, { immediate: true });
+    await loadTopSites();
+    renderShortcuts(currentSettings);
+    return;
+  }
+
+  // Request topSites (plus favicon if not yet granted) before any await to preserve gesture.
+  const permsToRequest = hasPermission('favicon') ? ['topSites'] : ['topSites', 'favicon'];
+  const granted = await requestOptionalPermissions({ permissions: permsToRequest });
+  if (granted) {
+    updateSettings({ fillWithTopSites: true }, { immediate: true });
+    await loadTopSites();
+    renderShortcuts(currentSettings);
+  } else {
+    fillTopSitesToggle.checked = false;
+    shortcutsPermError.textContent = t(
+      'permission_denied',
+      'Permission was not granted.'
+    );
+  }
+});
+
+drawerAddShortcutBtn.addEventListener('click', () => {
+  openShortcutDialog(null);
+});
+
+grantFaviconBtn.addEventListener('click', async () => {
+  shortcutsPermError.textContent = '';
+  const granted = await requestOptionalPermissions({ permissions: ['favicon'] });
+  if (granted) {
+    syncUiFromSettings(currentSettings);
+  } else {
+    shortcutsPermError.textContent = t(
+      'permission_denied',
+      'Permission was not granted.'
+    );
+  }
+});
+
+restoreTopSitesBtn.addEventListener('click', () => {
+  updateSettings({ hiddenTopSites: [] }, { immediate: true });
+  showToast(t('hidden_sites_restored', 'Hidden sites restored.'));
+});
+
+// Add / Edit shortcut dialog handlers
+shortcutDialogCloseBtn.addEventListener('click', closeShortcutDialog);
+shortcutDialogCancelBtn.addEventListener('click', closeShortcutDialog);
+shortcutDialog.addEventListener('close', () => {
+  editingShortcutId = null;
+  shortcutDialogError.textContent = '';
+});
+
+shortcutDialog.addEventListener('click', event => {
+  if (event.target !== shortcutDialog) return;
+  const rect = shortcutDialog.getBoundingClientRect();
+  const clickedInside =
+    event.clientX >= rect.left &&
+    event.clientX <= rect.right &&
+    event.clientY >= rect.top &&
+    event.clientY <= rect.bottom;
+  if (!clickedInside) {
+    closeShortcutDialog();
+  }
+});
+
+shortcutDialogForm.addEventListener('submit', event => {
+  event.preventDefault();
+  const check = THEME.normalizeShortcutUrl(shortcutUrlInput.value);
+  if (!check.valid) {
+    shortcutDialogError.textContent = t(
+      'shortcut_url_error',
+      'Enter a valid http(s) website URL.'
+    );
+    shortcutUrlInput.focus();
+    return;
+  }
+
+  const rawTitle = shortcutNameInput.value.trim();
+  const title = (rawTitle || check.hostname.replace(/^www\./, '')).slice(0, 80);
+  const nextList = [...currentSettings.customShortcuts];
+
+  if (editingShortcutId) {
+    const idx = nextList.findIndex(item => item.id === editingShortcutId);
+    if (idx !== -1) {
+      nextList[idx] = { ...nextList[idx], title, url: check.url };
+    }
+  } else {
+    nextList.push({
+      id: generateShortcutId(),
+      title,
+      url: check.url,
+    });
+  }
+
+  updateSettings({ customShortcuts: nextList }, { immediate: true });
+  closeShortcutDialog();
+});
+
+// Shortcut action menu handlers
+menuEditBtn.addEventListener('click', () => {
+  const ctx = activeMenuContext;
+  closeShortcutMenu();
+  if (ctx?.item?.kind === 'custom') {
+    openShortcutDialog(ctx.item);
+  }
+});
+
+menuPinBtn.addEventListener('click', () => {
+  const ctx = activeMenuContext;
+  closeShortcutMenu();
+  if (!ctx?.item || ctx.item.kind !== 'top_site') return;
+  const key = THEME.canonicalizeUrlKey(ctx.item.url);
+  if (currentSettings.customShortcuts.some(s => THEME.canonicalizeUrlKey(s.url) === key)) {
+    return;
+  }
+  const nextList = [
+    ...currentSettings.customShortcuts,
+    {
+      id: generateShortcutId(),
+      title: ctx.item.title,
+      url: ctx.item.url,
+    },
+  ];
+  updateSettings({ customShortcuts: nextList }, { immediate: true });
+});
+
+menuMovePrevBtn.addEventListener('click', () => {
+  const ctx = activeMenuContext;
+  closeShortcutMenu();
+  if (ctx?.item?.kind === 'custom') {
+    moveCustomShortcutByOffset(ctx.item.id, -1);
+  }
+});
+
+menuMoveNextBtn.addEventListener('click', () => {
+  const ctx = activeMenuContext;
+  closeShortcutMenu();
+  if (ctx?.item?.kind === 'custom') {
+    moveCustomShortcutByOffset(ctx.item.id, 1);
+  }
+});
+
+menuRemoveBtn.addEventListener('click', () => {
+  const ctx = activeMenuContext;
+  closeShortcutMenu();
+  if (!ctx?.item) return;
+
+  if (ctx.item.kind === 'custom') {
+    const prevList = [...currentSettings.customShortcuts];
+    const nextList = prevList.filter(s => s.id !== ctx.item.id);
+    updateSettings({ customShortcuts: nextList }, { immediate: true });
+    showToast(t('shortcut_removed', 'Shortcut removed'), () => {
+      updateSettings({ customShortcuts: prevList }, { immediate: true });
+    });
+  } else {
+    const prevHidden = [...currentSettings.hiddenTopSites];
+    const nextHidden = [...prevHidden, ctx.item.url];
+    updateSettings({ hiddenTopSites: nextHidden }, { immediate: true });
+    showToast(t('site_hidden', 'Site hidden'), () => {
+      updateSettings({ hiddenTopSites: prevHidden }, { immediate: true });
+    });
+  }
+});
+
+shortcutMenu.addEventListener('keydown', event => {
+  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+  const visible = Array.from(shortcutMenu.querySelectorAll('.shortcut-menu-item')).filter(
+    btn => !btn.hidden
+  );
+  if (!visible.length) return;
+  event.preventDefault();
+  const current = visible.indexOf(document.activeElement);
+  const delta = event.key === 'ArrowDown' ? 1 : -1;
+  const next = current === -1 ? 0 : (current + delta + visible.length) % visible.length;
+  visible[next].focus();
+});
+
+document.addEventListener('click', event => {
+  if (!shortcutMenu.hidden && !shortcutMenu.contains(event.target)) {
+    closeShortcutMenu();
+  }
+  if (!searchSuggestionsList.hidden && !searchBoxWrap.contains(event.target)) {
+    closeSuggestions();
+  }
+  for (const instance of fusedSelectInstances) {
+    if (instance.isOpen() && !instance.anchorEl.contains(event.target)) {
+      instance.close();
+    }
+  }
+});
+
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !shortcutMenu.hidden) {
+    const trigger = activeMenuContext?.triggerBtn;
+    closeShortcutMenu();
+    trigger?.focus();
+  }
+});
+
+window.addEventListener('scroll', closeShortcutMenu, { passive: true });
+window.addEventListener('resize', closeShortcutMenu, { passive: true });
+
+// Reset all handler (also revokes all granted optional permissions)
 resetAllBtn.addEventListener('click', async () => {
   bgError.textContent = '';
   customSearchError.textContent = '';
+  suggestionPermError.textContent = '';
+  shortcutsPermError.textContent = '';
   searchStatus.textContent = '';
   colorPickerCard.hidden = true;
+  closeShortcutMenu();
+  hideToast();
+  cancelPendingSuggestionFetch();
+  closeSuggestions();
+  SUGGESTIONS.clearCache();
+  cachedTopSites = [];
   try {
     await deleteWallpaperBlob();
   } catch {
     // Ignore IDB cleanup error.
   }
-  const defaults = { ...THEME.DEFAULT_SETTINGS };
+  await revokeAllOptionalPermissions();
+  const defaults = {
+    ...THEME.DEFAULT_SETTINGS,
+    customShortcuts: [],
+    hiddenTopSites: [],
+  };
   greetingInput.value = defaults.greeting;
   customSearchInput.value = defaults.customSearchUrl;
   updateSettings(defaults, { immediate: true });
@@ -785,6 +2196,7 @@ function openDrawer() {
 }
 
 function closeDrawer() {
+  closeAllFusedSelects();
   if (drawer.open) {
     drawer.close();
   }
@@ -799,6 +2211,7 @@ function toggleDrawer() {
 }
 
 drawerCloseBtn.addEventListener('click', closeDrawer);
+drawer.addEventListener('close', () => closeAllFusedSelects());
 
 drawer.addEventListener('click', event => {
   if (event.target !== drawer) return;
@@ -823,14 +2236,65 @@ if (globalThis.chrome?.runtime?.onMessage) {
   });
 }
 
-// Search behavior
+// Search & suggestions interaction behavior
+searchInput.addEventListener('compositionstart', () => {
+  isComposing = true;
+  cancelPendingSuggestionFetch();
+});
+
+searchInput.addEventListener('compositionend', () => {
+  isComposing = false;
+  originalTypedQuery = searchInput.value;
+  scheduleSuggestionFetch(searchInput.value);
+});
+
 searchInput.addEventListener('input', () => {
   searchStatus.textContent = '';
+  if (isComposing) return;
+  originalTypedQuery = searchInput.value;
+  highlightedSuggestionIndex = -1;
+  scheduleSuggestionFetch(searchInput.value);
+});
+
+searchInput.addEventListener('focus', () => {
+  warmSuggestionConnection(currentSettings);
+  if (searchInput.value.trim() && !isComposing) {
+    scheduleSuggestionFetch(searchInput.value);
+  }
+});
+
+searchInput.addEventListener('keydown', event => {
+  if (isComposing || event.isComposing) return;
+  if (searchSuggestionsList.hidden || activeSuggestions.length === 0) return;
+
+  if (event.key === 'ArrowDown') {
+    event.preventDefault();
+    const next =
+      highlightedSuggestionIndex >= activeSuggestions.length - 1
+        ? -1
+        : highlightedSuggestionIndex + 1;
+    updateHighlightedSuggestion(next, { syncInput: true });
+  } else if (event.key === 'ArrowUp') {
+    event.preventDefault();
+    const next =
+      highlightedSuggestionIndex <= -1
+        ? activeSuggestions.length - 1
+        : highlightedSuggestionIndex - 1;
+    updateHighlightedSuggestion(next, { syncInput: true });
+  } else if (event.key === 'Escape') {
+    event.preventDefault();
+    closeSuggestions({ restoreOriginal: true });
+  } else if (event.key === 'Tab') {
+    closeSuggestions();
+  }
 });
 
 searchForm.addEventListener('submit', async event => {
   event.preventDefault();
-  if (isSearching) return;
+  if (isSearching || isComposing) return;
+
+  cancelPendingSuggestionFetch();
+  closeSuggestions();
 
   const text = searchInput.value.trim();
   searchStatus.textContent = '';
@@ -859,12 +2323,48 @@ searchForm.addEventListener('submit', async event => {
   }
 });
 
+// Sync optional permission changes (e.g. granted/revoked in another tab or chrome://extensions)
+if (globalThis.chrome?.permissions?.onAdded) {
+  chrome.permissions.onAdded.addListener(async perms => {
+    for (const p of perms.permissions || []) grantedPerms.permissions.add(p);
+    for (const o of perms.origins || []) grantedPerms.origins.add(o);
+    if (perms.permissions?.includes('topSites')) {
+      await loadTopSites();
+    }
+    syncUiFromSettings(currentSettings);
+  });
+}
+
+if (globalThis.chrome?.permissions?.onRemoved) {
+  chrome.permissions.onRemoved.addListener(perms => {
+    for (const p of perms.permissions || []) grantedPerms.permissions.delete(p);
+    for (const o of perms.origins || []) grantedPerms.origins.delete(o);
+    if (perms.permissions?.includes('topSites')) {
+      cachedTopSites = [];
+    }
+    if (perms.origins?.length) {
+      SUGGESTIONS.clearCache();
+      closeSuggestions();
+    }
+    syncUiFromSettings(currentSettings);
+  });
+}
+
 // Cross-tab live sync
 if (globalThis.chrome?.storage?.onChanged) {
-  chrome.storage.onChanged.addListener((changes, areaName) => {
+  chrome.storage.onChanged.addListener(async (changes, areaName) => {
     if (areaName !== 'local' || !changes[STORAGE_KEY]?.newValue) return;
+    const prevFill = currentSettings.fillWithTopSites;
+    const prevShow = currentSettings.showShortcuts;
     currentSettings = THEME.applySettingsToDocument(changes[STORAGE_KEY].newValue);
     THEME.writeCachedSettings(currentSettings);
+    if (
+      currentSettings.showShortcuts &&
+      currentSettings.fillWithTopSites &&
+      (!prevFill || !prevShow)
+    ) {
+      await loadTopSites();
+    }
     syncUiFromSettings(currentSettings);
   });
 }
@@ -879,19 +2379,29 @@ window.addEventListener('storage', event => {
   }
 });
 
-window.addEventListener('pagehide', revokeBgUrl);
+window.addEventListener('pagehide', () => {
+  revokeBgUrl();
+  cancelPendingSuggestionFetch();
+  SUGGESTIONS.clearCache();
+});
 
 // Boot
 async function init() {
   applyLocalization();
   renderSwatchGrid();
   renderSearchEngineOptions();
+  renderSuggestionSourceOptions();
   syncUiFromSettings(currentSettings);
 
-  const stored = await readStoredSettings();
+  const [stored] = await Promise.all([
+    readStoredSettings(),
+    refreshGrantedPermissions(),
+  ]);
   currentSettings = THEME.applySettingsToDocument(stored);
   THEME.writeCachedSettings(currentSettings);
+  await loadTopSites();
   syncUiFromSettings(currentSettings);
+  warmSuggestionConnection(currentSettings);
 
   const params = new URLSearchParams(location.search);
   if (params.get('customize') === '1') {

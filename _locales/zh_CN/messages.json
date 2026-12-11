@@ -3,7 +3,7 @@
     "message": "新标签页"
   },
   "description": {
-    "message": "简洁且完全可配置的新标签页：支持主题配色、自定义壁纸、标题与搜索配置，也可隐藏全部元素变为纯空白页。"
+    "message": "干净且高度可自定义的新标签页：支持主题配色、本地壁纸、搜索与实时联想、可定制快捷方式，也可一键隐藏全部元素变为纯空白页。"
   },
   "search_language": {
     "message": "zh-CN"
@@ -138,6 +138,118 @@
   },
   "engine_custom": {
     "message": "自定义网址"
+  },
+  "search_suggestions": {
+    "message": "搜索联想"
+  },
+  "suggestion_source": {
+    "message": "联想来源"
+  },
+  "suggestion_source_hint": {
+    "message": "当前搜索引擎无法直接提供联想时使用此来源。"
+  },
+  "suggestion_perm_needed": {
+    "message": "需授权访问 $PROVIDER$ 以显示搜索联想。",
+    "placeholders": {
+      "provider": {
+        "content": "$1"
+      }
+    }
+  },
+  "grant_permission": {
+    "message": "授权"
+  },
+  "permission_denied": {
+    "message": "未授予所需权限。"
+  },
+  "shortcuts_section": {
+    "message": "快捷方式"
+  },
+  "show_shortcuts": {
+    "message": "显示快捷方式"
+  },
+  "max_shortcuts": {
+    "message": "最多显示数量"
+  },
+  "shortcuts_per_row": {
+    "message": "每行显示数量"
+  },
+  "fill_topsites": {
+    "message": "自动补全最常访问网站"
+  },
+  "fill_topsites_hint": {
+    "message": "手动快捷方式固定在前，最常访问网站自动填充剩余位置。"
+  },
+  "add_shortcut": {
+    "message": "添加快捷方式"
+  },
+  "edit_shortcut": {
+    "message": "编辑快捷方式"
+  },
+  "pin_shortcut": {
+    "message": "固定到我的快捷方式"
+  },
+  "move_left": {
+    "message": "向左移动"
+  },
+  "move_right": {
+    "message": "向右移动"
+  },
+  "remove_shortcut": {
+    "message": "移除"
+  },
+  "hide_site": {
+    "message": "隐藏此站点"
+  },
+  "enable_favicons": {
+    "message": "显示网站图标"
+  },
+  "restore_hidden_sites": {
+    "message": "恢复已隐藏站点"
+  },
+  "hidden_sites_restored": {
+    "message": "已恢复隐藏的站点。"
+  },
+  "shortcut_name": {
+    "message": "名称"
+  },
+  "shortcut_name_placeholder": {
+    "message": "选填"
+  },
+  "shortcut_url": {
+    "message": "网址"
+  },
+  "shortcut_url_error": {
+    "message": "请输入有效的 http(s) 网址。"
+  },
+  "shortcut_more_actions": {
+    "message": "$TITLE$ 的更多操作",
+    "placeholders": {
+      "title": {
+        "content": "$1"
+      }
+    }
+  },
+  "shortcut_removed": {
+    "message": "已移除快捷方式"
+  },
+  "site_hidden": {
+    "message": "已隐藏该站点"
+  },
+  "cancel": {
+    "message": "取消"
+  },
+  "save": {
+    "message": "完成"
+  },
+  "undo": {
+    "message": "撤销"
+  },
+  "decrease_value": {
+    "message": "减少"
+  },
+  "increase_value": {
+    "message": "增加"
   },
   "reset": {
     "message": "恢复默认"

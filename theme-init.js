@@ -65,15 +65,73 @@
     },
   ];
 
+  const SUGGESTION_PROVIDERS = [
+    {
+      id: 'google',
+      nameKey: 'engine_google',
+      fallbackName: 'Google',
+      origin: 'https://suggestqueries.google.com/*',
+    },
+    {
+      id: 'bing',
+      nameKey: 'engine_bing',
+      fallbackName: 'Bing',
+      origin: 'https://api.bing.com/*',
+    },
+    {
+      id: 'baidu',
+      nameKey: 'engine_baidu',
+      fallbackName: 'Baidu',
+      origin: 'https://www.baidu.com/*',
+    },
+    {
+      id: 'duckduckgo',
+      nameKey: 'engine_duckduckgo',
+      fallbackName: 'DuckDuckGo',
+      origin: 'https://duckduckgo.com/*',
+    },
+    {
+      id: 'yahoo',
+      nameKey: 'engine_yahoo',
+      fallbackName: 'Yahoo',
+      origin: 'https://ff.search.yahoo.com/*',
+    },
+    {
+      id: 'yandex',
+      nameKey: 'engine_yandex',
+      fallbackName: 'Yandex',
+      origin: 'https://suggest.yandex.com/*',
+    },
+    {
+      id: 'kagi',
+      nameKey: 'engine_kagi',
+      fallbackName: 'Kagi',
+      origin: 'https://kagi.com/*',
+    },
+  ];
+
+  const MAX_SHORTCUTS_MIN = 1;
+  const MAX_SHORTCUTS_MAX = 50;
+  const SHORTCUTS_PER_ROW_MIN = 2;
+  const SHORTCUTS_PER_ROW_MAX = 10;
+
   const DEFAULT_SETTINGS = Object.freeze({
     mode: 'device', // 'light' | 'dark' | 'device'
-    themeId: 'blue', // preset id or 'custom'
+    themeId: 'default_blue', // preset id or 'custom'
     customColor: '#1a73e8',
     showGreeting: true,
     greeting: DEFAULT_GREETING,
     showSearch: true,
     searchEngine: 'chrome_default',
     customSearchUrl: '',
+    showSearchSuggestions: false,
+    suggestionProvider: 'google',
+    showShortcuts: false,
+    maxShortcuts: 10,
+    shortcutsPerRow: 5,
+    fillWithTopSites: false,
+    customShortcuts: [],
+    hiddenTopSites: [],
     hasBackground: false,
     backgroundDim: 24, // 0..65 (%)
     backgroundUpdatedAt: 0,
@@ -1024,11 +1082,100 @@
     if (settings.themeId === 'custom') {
       return buildCustomTheme(settings.customColor);
     }
-    return PRESET_THEMES.find(t => t.id === settings.themeId) || PRESET_THEMES[2];
+    return PRESET_THEMES.find(t => t.id === settings.themeId) || PRESET_THEMES[0];
   }
 
   function ld(lightVal, darkVal) {
     return `light-dark(${lightVal}, ${darkVal})`;
+  }
+
+  function normalizeShortcutUrl(rawUrl) {
+    const trimmed = String(rawUrl || '').trim();
+    if (!trimmed) return { valid: false, empty: true };
+    const candidate = /^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(trimmed)
+      ? trimmed
+      : `https://${trimmed}`;
+    try {
+      const parsed = new URL(candidate);
+      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+        return { valid: false, empty: false };
+      }
+      if (!parsed.hostname) {
+        return { valid: false, empty: false };
+      }
+      return {
+        valid: true,
+        empty: false,
+        url: parsed.href,
+        hostname: parsed.hostname,
+      };
+    } catch {
+      return { valid: false, empty: false };
+    }
+  }
+
+  function canonicalizeUrlKey(rawUrl) {
+    try {
+      const parsed = new URL(rawUrl);
+      const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
+      const port = parsed.port ? `:${parsed.port}` : '';
+      const path = parsed.pathname === '/' ? '' : parsed.pathname.replace(/\/+$/, '');
+      return `${host}${port}${path}${parsed.search}`;
+    } catch {
+      return String(rawUrl || '').trim().toLowerCase();
+    }
+  }
+
+  function getEffectiveSuggestionProviderId(settings) {
+    if (SUGGESTION_PROVIDERS.some(p => p.id === settings.searchEngine)) {
+      return settings.searchEngine;
+    }
+    if (SUGGESTION_PROVIDERS.some(p => p.id === settings.suggestionProvider)) {
+      return settings.suggestionProvider;
+    }
+    return 'google';
+  }
+
+  function engineNeedsSuggestionSource(searchEngine) {
+    return !SUGGESTION_PROVIDERS.some(p => p.id === searchEngine);
+  }
+
+  function sanitizeCustomShortcuts(rawList) {
+    if (!Array.isArray(rawList)) return [];
+    const seenIds = new Set();
+    const result = [];
+    for (let i = 0; i < rawList.length; i += 1) {
+      const item = rawList[i];
+      if (!item || typeof item !== 'object') continue;
+      const check = normalizeShortcutUrl(item.url);
+      if (!check.valid) continue;
+      let id = typeof item.id === 'string' && item.id.trim() ? item.id.trim() : `sc_${i}_${check.hostname}`;
+      while (seenIds.has(id)) {
+        id = `${id}_${i}`;
+      }
+      seenIds.add(id);
+      const rawTitle = typeof item.title === 'string' ? item.title.trim() : '';
+      const title = (rawTitle || check.hostname.replace(/^www\./, '')).slice(0, 80);
+      result.push({ id, title, url: check.url });
+    }
+    return result;
+  }
+
+  function sanitizeHiddenTopSites(rawList) {
+    if (!Array.isArray(rawList)) return [];
+    const seen = new Set();
+    const result = [];
+    for (const entry of rawList) {
+      if (typeof entry !== 'string') continue;
+      const trimmed = entry.trim();
+      if (!trimmed) continue;
+      const key = canonicalizeUrlKey(trimmed);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      result.push(trimmed);
+      if (result.length >= 200) break;
+    }
+    return result;
   }
 
   function sanitizeSettings(raw) {
@@ -1054,6 +1201,22 @@
     if (typeof merged.customSearchUrl !== 'string') {
       merged.customSearchUrl = '';
     }
+    merged.showSearchSuggestions = Boolean(merged.showSearchSuggestions);
+    if (!SUGGESTION_PROVIDERS.some(provider => provider.id === merged.suggestionProvider)) {
+      merged.suggestionProvider = DEFAULT_SETTINGS.suggestionProvider;
+    }
+    merged.showShortcuts = Boolean(merged.showShortcuts);
+    const parsedMax = Number(merged.maxShortcuts);
+    merged.maxShortcuts = Number.isFinite(parsedMax)
+      ? clamp(Math.round(parsedMax), MAX_SHORTCUTS_MIN, MAX_SHORTCUTS_MAX)
+      : DEFAULT_SETTINGS.maxShortcuts;
+    const parsedPerRow = Number(merged.shortcutsPerRow);
+    merged.shortcutsPerRow = Number.isFinite(parsedPerRow)
+      ? clamp(Math.round(parsedPerRow), SHORTCUTS_PER_ROW_MIN, SHORTCUTS_PER_ROW_MAX)
+      : DEFAULT_SETTINGS.shortcutsPerRow;
+    merged.fillWithTopSites = Boolean(merged.fillWithTopSites);
+    merged.customShortcuts = sanitizeCustomShortcuts(merged.customShortcuts);
+    merged.hiddenTopSites = sanitizeHiddenTopSites(merged.hiddenTopSites);
     merged.hasBackground = Boolean(merged.hasBackground);
     merged.backgroundDim = clamp(Number(merged.backgroundDim) || 0, 0, 65);
     merged.backgroundUpdatedAt = Number(merged.backgroundUpdatedAt) || 0;
@@ -1092,6 +1255,7 @@
       '--panel-border': ld(theme.light.panelBorder, theme.dark.panelBorder),
       '--panel-muted': ld(theme.light.panelMuted, theme.dark.panelMuted),
       '--bg-dim': (settings.backgroundDim / 100).toFixed(2),
+      '--shortcuts-columns': String(settings.shortcutsPerRow),
     };
 
     for (const [prop, val] of Object.entries(vars)) {
@@ -1102,6 +1266,7 @@
     root.dataset.greetingHidden =
       !settings.showGreeting || settings.greeting.trim() === '' ? 'true' : 'false';
     root.dataset.searchHidden = settings.showSearch ? 'false' : 'true';
+    root.dataset.shortcutsHidden = settings.showShortcuts ? 'false' : 'true';
     return settings;
   }
 
@@ -1127,12 +1292,21 @@
     CACHE_KEY,
     DEFAULT_GREETING,
     DEFAULT_SETTINGS,
+    MAX_SHORTCUTS_MIN,
+    MAX_SHORTCUTS_MAX,
+    SHORTCUTS_PER_ROW_MIN,
+    SHORTCUTS_PER_ROW_MAX,
     PRESET_THEMES,
     SEARCH_ENGINES,
+    SUGGESTION_PROVIDERS,
     normalizeHex,
     hexToRgb,
     rgbToHsl,
     hslToHex,
+    normalizeShortcutUrl,
+    canonicalizeUrlKey,
+    getEffectiveSuggestionProviderId,
+    engineNeedsSuggestionSource,
     buildCustomTheme,
     resolveTheme,
     sanitizeSettings,
