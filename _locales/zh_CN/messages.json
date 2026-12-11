@@ -250,11 +250,88 @@
   "permission_denied": {
     "message": "未授予所需权限。"
   },
+  "ai_mode": {
+    "message": "AI 模式"
+  },
+  "ai_mode_hint": {
+    "message": "点击搜索框左侧图标，在网页搜索与 AI 提问间切换。"
+  },
+  "ai_switch_to_ai": {
+    "message": "切换至 AI 模式"
+  },
+  "ai_switch_to_search": {
+    "message": "切换回搜索模式"
+  },
+  "ai_provider_label": {
+    "message": "AI 服务"
+  },
+  "ai_services_label": {
+    "message": "AI 服务"
+  },
+  "ai_services_none": {
+    "message": "未选择"
+  },
+  "ai_choose_provider": {
+    "message": "选择 AI 服务"
+  },
+  "ai_newline_hint": {
+    "message": "Shift + Enter 换行"
+  },
+  "ai_send": {
+    "message": "发送给 AI"
+  },
+  "ask_ai": {
+    "message": "向 $PROVIDER$ 提问",
+    "placeholders": {
+      "provider": {
+        "content": "$1"
+      }
+    }
+  },
+  "ai_provider_chatgpt": {
+    "message": "ChatGPT"
+  },
+  "ai_provider_chatgpt_temp": {
+    "message": "ChatGPT 临时会话"
+  },
+  "ai_provider_chatgpt_temp_short": {
+    "message": "临时会话"
+  },
+  "ai_provider_claude": {
+    "message": "Claude"
+  },
+  "ai_provider_perplexity": {
+    "message": "Perplexity"
+  },
+  "ai_provider_google_ai": {
+    "message": "Google AI 模式"
+  },
+  "ai_provider_google_ai_short": {
+    "message": "AI 模式"
+  },
+  "ai_provider_grok": {
+    "message": "Grok"
+  },
+  "add_custom_ai": {
+    "message": "添加自定义 AI"
+  },
+  "edit_custom_ai": {
+    "message": "编辑自定义 AI"
+  },
+  "custom_ai_url": {
+    "message": "自定义 AI 地址"
+  },
+  "ai_removed": {
+    "message": "已移除自定义 AI"
+  },
   "shortcuts_section": {
     "message": "快捷方式"
   },
   "show_shortcuts": {
     "message": "显示快捷方式"
+  },
+  "shortcuts_open_newtab": {
+    "message": "在新标签页中打开快捷方式"
   },
   "max_shortcuts": {
     "message": "最多显示数量"

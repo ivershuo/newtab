@@ -250,11 +250,88 @@
   "permission_denied": {
     "message": "Permission was not granted."
   },
+  "ai_mode": {
+    "message": "AI mode"
+  },
+  "ai_mode_hint": {
+    "message": "Click the search box icon to switch between web search and AI."
+  },
+  "ai_switch_to_ai": {
+    "message": "Switch to AI mode"
+  },
+  "ai_switch_to_search": {
+    "message": "Switch to web search"
+  },
+  "ai_provider_label": {
+    "message": "AI service"
+  },
+  "ai_services_label": {
+    "message": "AI services"
+  },
+  "ai_services_none": {
+    "message": "None selected"
+  },
+  "ai_choose_provider": {
+    "message": "Choose AI service"
+  },
+  "ai_newline_hint": {
+    "message": "Shift + Enter for new line"
+  },
+  "ai_send": {
+    "message": "Send to AI"
+  },
+  "ask_ai": {
+    "message": "Ask $PROVIDER$",
+    "placeholders": {
+      "provider": {
+        "content": "$1"
+      }
+    }
+  },
+  "ai_provider_chatgpt": {
+    "message": "ChatGPT"
+  },
+  "ai_provider_chatgpt_temp": {
+    "message": "ChatGPT (Temporary)"
+  },
+  "ai_provider_chatgpt_temp_short": {
+    "message": "Temp Chat"
+  },
+  "ai_provider_claude": {
+    "message": "Claude"
+  },
+  "ai_provider_perplexity": {
+    "message": "Perplexity"
+  },
+  "ai_provider_google_ai": {
+    "message": "Google AI Mode"
+  },
+  "ai_provider_google_ai_short": {
+    "message": "AI Mode"
+  },
+  "ai_provider_grok": {
+    "message": "Grok"
+  },
+  "add_custom_ai": {
+    "message": "Add custom AI"
+  },
+  "edit_custom_ai": {
+    "message": "Edit custom AI"
+  },
+  "custom_ai_url": {
+    "message": "Custom AI URL"
+  },
+  "ai_removed": {
+    "message": "AI service removed"
+  },
   "shortcuts_section": {
     "message": "Shortcuts"
   },
   "show_shortcuts": {
     "message": "Show shortcuts"
+  },
+  "shortcuts_open_newtab": {
+    "message": "Open shortcuts in new tab"
   },
   "max_shortcuts": {
     "message": "Maximum shortcuts"

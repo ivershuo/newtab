@@ -110,6 +110,67 @@
     },
   ];
 
+  const AI_PROVIDERS = [
+    {
+      id: 'chatgpt',
+      nameKey: 'ai_provider_chatgpt',
+      shortNameKey: 'ai_provider_chatgpt',
+      fallbackName: 'ChatGPT',
+      fallbackShortName: 'ChatGPT',
+      urlTemplate: 'https://chatgpt.com/?q=%s',
+      defaultEnabled: true,
+    },
+    {
+      id: 'chatgpt_temp',
+      nameKey: 'ai_provider_chatgpt_temp',
+      shortNameKey: 'ai_provider_chatgpt_temp_short',
+      fallbackName: 'ChatGPT (Temporary)',
+      fallbackShortName: 'Temp Chat',
+      urlTemplate: 'https://chatgpt.com/?q=%s&temporary-chat=true',
+      defaultEnabled: false,
+    },
+    {
+      id: 'claude',
+      nameKey: 'ai_provider_claude',
+      shortNameKey: 'ai_provider_claude',
+      fallbackName: 'Claude',
+      fallbackShortName: 'Claude',
+      urlTemplate: 'https://claude.ai/new?q=%s',
+      defaultEnabled: true,
+    },
+    {
+      id: 'perplexity',
+      nameKey: 'ai_provider_perplexity',
+      shortNameKey: 'ai_provider_perplexity',
+      fallbackName: 'Perplexity',
+      fallbackShortName: 'Perplexity',
+      urlTemplate: 'https://www.perplexity.ai/search?q=%s',
+      defaultEnabled: false,
+    },
+    {
+      id: 'google_ai',
+      nameKey: 'ai_provider_google_ai',
+      shortNameKey: 'ai_provider_google_ai_short',
+      fallbackName: 'Google AI Mode',
+      fallbackShortName: 'AI Mode',
+      urlTemplate: 'https://www.google.com/search?udm=50&q=%s',
+      defaultEnabled: true,
+    },
+    {
+      id: 'grok',
+      nameKey: 'ai_provider_grok',
+      shortNameKey: 'ai_provider_grok',
+      fallbackName: 'Grok',
+      fallbackShortName: 'Grok',
+      urlTemplate: 'https://grok.com/?q=%s',
+      defaultEnabled: true,
+    },
+  ];
+
+  const DEFAULT_ENABLED_AI_PROVIDERS = Object.freeze(
+    AI_PROVIDERS.filter(provider => provider.defaultEnabled).map(provider => provider.id)
+  );
+
   const MAX_SHORTCUTS_MIN = 1;
   const MAX_SHORTCUTS_MAX = 50;
   const SHORTCUTS_PER_ROW_MIN = 2;
@@ -136,7 +197,12 @@
     customSearchUrl: '',
     showSearchSuggestions: false,
     suggestionProvider: 'google',
+    showAiMode: false,
+    aiProvider: 'chatgpt',
+    enabledAiProviders: DEFAULT_ENABLED_AI_PROVIDERS,
+    customAiProviders: [],
     showShortcuts: false,
+    shortcutsOpenInNewTab: false,
     maxShortcuts: 10,
     shortcutsPerRow: 5,
     fillWithTopSites: false,
@@ -276,7 +342,7 @@
       },
       dark: {
         pageBg: '#2b3445',
-        heading: '#ffffff',
+        heading: '#a8c2f7',
         fieldBg: '#414c61',
         fieldBorder: '#7886a1',
         text: '#f1f5fc',
@@ -323,7 +389,7 @@
       },
       dark: {
         pageBg: '#2d333f',
-        heading: '#f5f7fb',
+        heading: '#b9c6df',
         fieldBg: '#424a59',
         fieldBorder: '#798294',
         text: '#edf1f7',
@@ -370,7 +436,7 @@
       },
       dark: {
         pageBg: '#293334',
-        heading: '#f3f8f8',
+        heading: '#b7c8cb',
         fieldBg: '#3d4a4c',
         fieldBorder: '#728285',
         text: '#ebf3f4',
@@ -417,7 +483,7 @@
       },
       dark: {
         pageBg: '#1d302e',
-        heading: '#f0faf8',
+        heading: '#7fd4c9',
         fieldBg: '#2f4744',
         fieldBorder: '#648581',
         text: '#e6f5f3',
@@ -464,7 +530,7 @@
       },
       dark: {
         pageBg: '#233020',
-        heading: '#f2f9f0',
+        heading: '#a3d295',
         fieldBg: '#364732',
         fieldBorder: '#6b8165',
         text: '#eaf4e7',
@@ -511,7 +577,7 @@
       },
       dark: {
         pageBg: '#2c322a',
-        heading: '#f4f7f3',
+        heading: '#bcc7b7',
         fieldBg: '#40493e',
         fieldBorder: '#748071',
         text: '#edf2eb',
@@ -558,7 +624,7 @@
       },
       dark: {
         pageBg: '#302c1b',
-        heading: '#fcf9ee',
+        heading: '#dbc66e',
         fieldBg: '#46412b',
         fieldBorder: '#7f7757',
         text: '#f6f2e2',
@@ -605,7 +671,7 @@
       },
       dark: {
         pageBg: '#35271e',
-        heading: '#fdf6f1',
+        heading: '#f2b58b',
         fieldBg: '#4d3a2f',
         fieldBorder: '#8a7060',
         text: '#f8eee7',
@@ -652,7 +718,7 @@
       },
       dark: {
         pageBg: '#322a25',
-        heading: '#faf5f2',
+        heading: '#d9bfb1',
         fieldBg: '#483e38',
         fieldBorder: '#82736a',
         text: '#f5eeea',
@@ -699,7 +765,7 @@
       },
       dark: {
         pageBg: '#362428',
-        heading: '#fdf4f6',
+        heading: '#f2b1bd',
         fieldBg: '#4e373c',
         fieldBorder: '#8c6b73',
         text: '#f9ecef',
@@ -746,7 +812,7 @@
       },
       dark: {
         pageBg: '#32292b',
-        heading: '#faf5f6',
+        heading: '#d9bdc1',
         fieldBg: '#483d3f',
         fieldBorder: '#817174',
         text: '#f5edee',
@@ -793,7 +859,7 @@
       },
       dark: {
         pageBg: '#342432',
-        heading: '#fcf4fb',
+        heading: '#ebb0e1',
         fieldBg: '#4b3648',
         fieldBorder: '#876a83',
         text: '#f7edf6',
@@ -840,7 +906,7 @@
       },
       dark: {
         pageBg: '#2c2538',
-        heading: '#f7f4fc',
+        heading: '#d1bcf2',
         fieldBg: '#413852',
         fieldBorder: '#7a6e91',
         text: '#f2eef9',
@@ -1017,6 +1083,9 @@
     const darkFieldBg = hslToHex(h, neutralTint, 28);
     const darkFieldBorder = ensureMinContrast(h, neutralTint, 51, darkPageBg, 3.1, 1);
     const darkAccent = ensureMinContrast(h, clamp(chroma, 18, 75), 76, darkPageBg, 5.5, 1);
+    const darkHeading = isNeutral
+      ? '#f1f3f4'
+      : ensureMinContrast(h, clamp(chroma + 8, 22, 82), 80, darkPageBg, 6.2, 1);
     const darkAccentFg =
       contrastRatio('#ffffff', darkAccent) >= contrastRatio('#101418', darkAccent)
         ? '#ffffff'
@@ -1069,7 +1138,7 @@
       },
       dark: {
         pageBg: darkPageBg,
-        heading: '#ffffff',
+        heading: darkHeading,
         fieldBg: darkFieldBg,
         fieldBorder: darkFieldBorder,
         text: darkText,
@@ -1151,6 +1220,65 @@
     return !SUGGESTION_PROVIDERS.some(p => p.id === searchEngine);
   }
 
+  function validateQueryUrlTemplate(rawUrl) {
+    const template = String(rawUrl || '').trim();
+    if (!template) return { valid: false, empty: true };
+    if (!template.includes('%s') && !template.includes('{query}')) {
+      return { valid: false, empty: false };
+    }
+    try {
+      const testUrl = template.replaceAll('%s', 'test').replaceAll('{query}', 'test');
+      const parsed = new URL(testUrl);
+      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+        return { valid: false, empty: false };
+      }
+      if (!parsed.hostname) {
+        return { valid: false, empty: false };
+      }
+      return { valid: true, empty: false, template, host: parsed.hostname };
+    } catch {
+      return { valid: false, empty: false };
+    }
+  }
+
+  function sanitizeEnabledAiProviders(rawList) {
+    if (!Array.isArray(rawList)) return [...DEFAULT_ENABLED_AI_PROVIDERS];
+    const validIds = new Set(AI_PROVIDERS.map(provider => provider.id));
+    const seen = new Set();
+    const result = [];
+    for (const id of rawList) {
+      if (typeof id !== 'string' || !validIds.has(id) || seen.has(id)) continue;
+      seen.add(id);
+      result.push(id);
+    }
+    return result;
+  }
+
+  function sanitizeCustomAiProviders(rawList) {
+    if (!Array.isArray(rawList)) return [];
+    const seenIds = new Set();
+    const result = [];
+    for (let i = 0; i < rawList.length; i += 1) {
+      const item = rawList[i];
+      if (!item || typeof item !== 'object') continue;
+      const check = validateQueryUrlTemplate(item.url);
+      if (!check.valid) continue;
+      let id =
+        typeof item.id === 'string' && item.id.trim()
+          ? item.id.trim()
+          : `ai_${i}_${check.host}`;
+      while (seenIds.has(id) || AI_PROVIDERS.some(p => p.id === id)) {
+        id = `${id}_${i}`;
+      }
+      seenIds.add(id);
+      const rawName = typeof item.name === 'string' ? item.name.trim() : '';
+      const name = (rawName || check.host.replace(/^www\./, '')).slice(0, 40);
+      result.push({ id, name, url: check.template, host: check.host });
+      if (result.length >= 20) break;
+    }
+    return result;
+  }
+
   function sanitizeCustomShortcuts(rawList) {
     if (!Array.isArray(rawList)) return [];
     const seenIds = new Set();
@@ -1227,7 +1355,39 @@
     if (!SUGGESTION_PROVIDERS.some(provider => provider.id === merged.suggestionProvider)) {
       merged.suggestionProvider = DEFAULT_SETTINGS.suggestionProvider;
     }
+    merged.showAiMode = Boolean(merged.showAiMode);
+    merged.enabledAiProviders = sanitizeEnabledAiProviders(raw?.enabledAiProviders);
+    merged.customAiProviders = sanitizeCustomAiProviders(raw?.customAiProviders);
+    // Migrate legacy single customAiUrl if present.
+    if (
+      merged.customAiProviders.length === 0 &&
+      typeof raw?.customAiUrl === 'string' &&
+      raw.customAiUrl.trim()
+    ) {
+      const migrated = sanitizeCustomAiProviders([
+        { id: 'ai_custom_legacy', name: '', url: raw.customAiUrl },
+      ]);
+      if (migrated.length > 0) {
+        merged.customAiProviders = migrated;
+        if (raw.aiProvider === 'custom') {
+          merged.aiProvider = migrated[0].id;
+        }
+      }
+    }
+    if (merged.enabledAiProviders.length === 0 && merged.customAiProviders.length === 0) {
+      merged.enabledAiProviders = [AI_PROVIDERS[0].id];
+    }
+    const activeAiIds = new Set([
+      ...merged.enabledAiProviders,
+      ...merged.customAiProviders.map(item => item.id),
+    ]);
+    if (!activeAiIds.has(merged.aiProvider)) {
+      merged.aiProvider =
+        merged.enabledAiProviders[0] || merged.customAiProviders[0]?.id || AI_PROVIDERS[0].id;
+    }
+    delete merged.customAiUrl;
     merged.showShortcuts = Boolean(merged.showShortcuts);
+    merged.shortcutsOpenInNewTab = Boolean(merged.shortcutsOpenInNewTab);
     const parsedMax = Number(merged.maxShortcuts);
     merged.maxShortcuts = Number.isFinite(parsedMax)
       ? clamp(Math.round(parsedMax), MAX_SHORTCUTS_MIN, MAX_SHORTCUTS_MAX)
@@ -1298,6 +1458,7 @@
       settings.greetingMode === 'custom' && settings.greeting.trim() === '';
     root.dataset.greetingHidden = !settings.showGreeting || isCustomEmpty ? 'true' : 'false';
     root.dataset.searchHidden = settings.showSearch ? 'false' : 'true';
+    root.dataset.aiModeEnabled = settings.showAiMode ? 'true' : 'false';
     root.dataset.shortcutsHidden = settings.showShortcuts ? 'false' : 'true';
     return settings;
   }
@@ -1336,6 +1497,9 @@
     PRESET_THEMES,
     SEARCH_ENGINES,
     SUGGESTION_PROVIDERS,
+    AI_PROVIDERS,
+    DEFAULT_ENABLED_AI_PROVIDERS,
+    validateQueryUrlTemplate,
     normalizeHex,
     hexToRgb,
     rgbToHsl,
