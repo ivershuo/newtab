@@ -17,7 +17,10 @@
   <div class="bg-scrim" aria-hidden="true"></div>
 
   <main>
-    <h1 id="greeting-heading" lang="en">Hello There</h1>
+    <header id="greeting-block" class="greeting-block">
+      <h1 id="greeting-heading" lang="en">Hello There</h1>
+      <p id="greeting-subtext" class="greeting-subtext" hidden></p>
+    </header>
     <form id="search-form" role="search">
       <div class="search-anchor">
         <div id="search-box-wrap" class="search-box-wrap">
@@ -205,36 +208,139 @@
             </div>
             <input id="bg-dim-slider" class="dim-slider" type="range" min="0" max="65" step="1" value="24">
           </div>
+          <div class="bg-dim-row">
+            <div class="bg-dim-header">
+              <label for="bg-blur-slider" data-i18n="background_blur">Background blur</label>
+              <span id="bg-blur-value" class="bg-dim-value">0px</span>
+            </div>
+            <input id="bg-blur-slider" class="dim-slider" type="range" min="0" max="24" step="1" value="0">
+          </div>
         </div>
 
         <p id="bg-error" class="field-error" role="alert"></p>
       </section>
 
       <section class="drawer-section" aria-labelledby="section-greeting">
-        <h3 id="section-greeting" class="section-heading" data-i18n="greeting">Greeting</h3>
+        <h3 id="section-greeting" class="section-heading" data-i18n="greeting">Heading</h3>
         <div class="master-toggle-row">
-          <label class="toggle-row-label" for="show-greeting-toggle" data-i18n="show_greeting">Show greeting</label>
+          <label class="toggle-row-label" for="show-greeting-toggle" data-i18n="show_greeting">Show heading</label>
           <input
             id="show-greeting-toggle"
             class="toggle-switch"
             type="checkbox"
             role="switch"
             checked
-            aria-label="Show greeting"
+            aria-label="Show heading"
             data-i18n-aria="show_greeting"
           >
         </div>
-        <div id="greeting-controls" class="greeting-row section-divider">
-          <input
-            id="greeting-input"
-            class="text-field"
-            type="text"
-            maxlength="80"
-            placeholder="Enter greeting text"
-            data-i18n-placeholder="greeting_placeholder"
-            aria-labelledby="section-greeting"
-          >
-          <button id="greeting-reset-btn" class="reset-inline-btn" type="button" data-i18n="reset">Reset</button>
+        <div id="greeting-controls" class="greeting-controls section-divider">
+          <div class="mode-segment" role="radiogroup" aria-label="Heading style" data-i18n-aria="greeting_mode">
+            <label class="mode-option">
+              <input type="radio" name="greeting-mode" value="custom" checked>
+              <svg class="icon-mode" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="4 7 4 4 20 4 20 7"></polyline>
+                <line x1="9" y1="20" x2="15" y2="20"></line>
+                <line x1="12" y1="4" x2="12" y2="20"></line>
+              </svg>
+              <svg class="icon-check" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20 6 9 17l-5-5"></path>
+              </svg>
+              <span data-i18n="greeting_mode_custom">Text</span>
+            </label>
+
+            <label class="mode-option">
+              <input type="radio" name="greeting-mode" value="clock">
+              <svg class="icon-mode" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9"></circle>
+                <polyline points="12 7 12 12 15.5 14"></polyline>
+              </svg>
+              <svg class="icon-check" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20 6 9 17l-5-5"></path>
+              </svg>
+              <span data-i18n="greeting_mode_clock">Clock</span>
+            </label>
+
+            <label class="mode-option">
+              <input type="radio" name="greeting-mode" value="time_greeting">
+              <svg class="icon-mode" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 2v2"></path>
+                <path d="m4.93 4.93 1.41 1.41"></path>
+                <path d="m19.07 4.93-1.41 1.41"></path>
+                <path d="M2 18h20"></path>
+                <path d="M16 18a4 4 0 0 0-8 0"></path>
+              </svg>
+              <svg class="icon-check" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20 6 9 17l-5-5"></path>
+              </svg>
+              <span data-i18n="greeting_mode_time">Greeting</span>
+            </label>
+          </div>
+
+          <div id="greeting-custom-wrap" class="greeting-row">
+            <input
+              id="greeting-input"
+              class="text-field"
+              type="text"
+              maxlength="80"
+              placeholder="Enter heading text"
+              data-i18n-placeholder="greeting_placeholder"
+              aria-label="Custom heading text"
+              data-i18n-aria="greeting_custom_label"
+            >
+            <button id="greeting-reset-btn" class="reset-inline-btn" type="button" data-i18n="reset">Reset</button>
+          </div>
+
+          <div id="greeting-clock-wrap" class="greeting-subcontrols" hidden>
+            <div class="sub-toggle-row">
+              <label class="sub-toggle-label" for="clock-24h-toggle" data-i18n="clock_24h">24-hour clock</label>
+              <input
+                id="clock-24h-toggle"
+                class="toggle-switch"
+                type="checkbox"
+                role="switch"
+                checked
+                aria-label="24-hour clock"
+                data-i18n-aria="clock_24h"
+              >
+            </div>
+            <div class="sub-toggle-row">
+              <label class="sub-toggle-label" for="clock-seconds-toggle" data-i18n="clock_show_seconds">Show seconds</label>
+              <input
+                id="clock-seconds-toggle"
+                class="toggle-switch"
+                type="checkbox"
+                role="switch"
+                aria-label="Show seconds"
+                data-i18n-aria="clock_show_seconds"
+              >
+            </div>
+            <div class="sub-toggle-row">
+              <label class="sub-toggle-label" for="clock-date-toggle" data-i18n="clock_show_date">Show date</label>
+              <input
+                id="clock-date-toggle"
+                class="toggle-switch"
+                type="checkbox"
+                role="switch"
+                checked
+                aria-label="Show date"
+                data-i18n-aria="clock_show_date"
+              >
+            </div>
+          </div>
+
+          <div id="greeting-time-wrap" class="field-group" hidden>
+            <label class="field-label" for="greeting-name-input" data-i18n="greeting_name_label">Name (optional)</label>
+            <input
+              id="greeting-name-input"
+              class="text-field"
+              type="text"
+              maxlength="60"
+              autocomplete="off"
+              placeholder="e.g. Alex"
+              data-i18n-placeholder="greeting_name_placeholder"
+            >
+          </div>
         </div>
       </section>
 

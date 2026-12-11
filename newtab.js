@@ -12,7 +12,9 @@ const TOAST_DURATION_MS = 5200;
 
 // DOM references
 const bgLayer = document.querySelector('#bg-layer');
+const greetingBlock = document.querySelector('#greeting-block');
 const greetingHeading = document.querySelector('#greeting-heading');
+const greetingSubtext = document.querySelector('#greeting-subtext');
 const searchForm = document.querySelector('#search-form');
 const searchBoxWrap = document.querySelector('#search-box-wrap');
 const searchInput = document.querySelector('#search-input');
@@ -41,12 +43,22 @@ const bgChangeBtn = document.querySelector('#bg-change-btn');
 const bgRemoveBtn = document.querySelector('#bg-remove-btn');
 const bgDimSlider = document.querySelector('#bg-dim-slider');
 const bgDimValue = document.querySelector('#bg-dim-value');
+const bgBlurSlider = document.querySelector('#bg-blur-slider');
+const bgBlurValue = document.querySelector('#bg-blur-value');
 const bgError = document.querySelector('#bg-error');
 
 const showGreetingToggle = document.querySelector('#show-greeting-toggle');
 const greetingControls = document.querySelector('#greeting-controls');
+const greetingModeInputs = Array.from(document.querySelectorAll('input[name="greeting-mode"]'));
+const greetingCustomWrap = document.querySelector('#greeting-custom-wrap');
 const greetingInput = document.querySelector('#greeting-input');
 const greetingResetBtn = document.querySelector('#greeting-reset-btn');
+const greetingClockWrap = document.querySelector('#greeting-clock-wrap');
+const clock24hToggle = document.querySelector('#clock-24h-toggle');
+const clockSecondsToggle = document.querySelector('#clock-seconds-toggle');
+const clockDateToggle = document.querySelector('#clock-date-toggle');
+const greetingTimeWrap = document.querySelector('#greeting-time-wrap');
+const greetingNameInput = document.querySelector('#greeting-name-input');
 
 const showSearchToggle = document.querySelector('#show-search-toggle');
 const searchControls = document.querySelector('#search-controls');
@@ -104,6 +116,7 @@ let isSearching = false;
 let currentBgUrl = null;
 let loadedBgTimestamp = -1;
 let persistTimer = null;
+let greetingTickTimer = null;
 let customTileBtn = null;
 let customDiscEl = null;
 
@@ -328,8 +341,18 @@ function clearBackgroundDisplay() {
 
 async function syncBackgroundDisplay(settings) {
   bgDimSlider.value = String(settings.backgroundDim);
-  bgDimSlider.style.setProperty('--slider-pct', `${(settings.backgroundDim / 65) * 100}%`);
+  bgDimSlider.style.setProperty(
+    '--slider-pct',
+    `${(settings.backgroundDim / THEME.BG_DIM_MAX) * 100}%`
+  );
   bgDimValue.textContent = `${settings.backgroundDim}%`;
+
+  bgBlurSlider.value = String(settings.backgroundBlur);
+  bgBlurSlider.style.setProperty(
+    '--slider-pct',
+    `${(settings.backgroundBlur / THEME.BG_BLUR_MAX) * 100}%`
+  );
+  bgBlurValue.textContent = `${settings.backgroundBlur}px`;
 
   if (!settings.hasBackground) {
     clearBackgroundDisplay();
@@ -488,13 +511,177 @@ swatchGrid.addEventListener('keydown', event => {
   }
 });
 
+function stopGreetingTicker() {
+  if (greetingTickTimer) {
+    clearTimeout(greetingTickTimer);
+    greetingTickTimer = null;
+  }
+}
+
+function scheduleGreetingTicker(settings) {
+  stopGreetingTicker();
+  if (
+    !settings.showGreeting ||
+    settings.greetingMode === 'custom' ||
+    document.visibilityState === 'hidden'
+  ) {
+    return;
+  }
+  const now = Date.now();
+  let delay;
+  if (settings.greetingMode === 'clock') {
+    delay = settings.clockShowSeconds
+      ? 1000 - (now % 1000) + 15
+      : 60000 - (now % 60000) + 25;
+  } else {
+    delay = 3600000 - (now % 3600000) + 50;
+  }
+  greetingTickTimer = setTimeout(() => {
+    greetingTickTimer = null;
+    renderGreeting(currentSettings);
+  }, delay);
+}
+
+function getActiveLocale() {
+  return document.documentElement.lang || t('search_language', 'en') || 'en';
+}
+
+function buildClockTimeElement(date, settings, locale) {
+  const pad2 = n => String(n).padStart(2, '0');
+  const timeEl = document.createElement('time');
+  timeEl.dateTime = settings.clockShowSeconds
+    ? `${pad2(date.getHours())}:${pad2(date.getMinutes())}:${pad2(date.getSeconds())}`
+    : `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+
+  const formatter = new Intl.DateTimeFormat(locale, {
+    hour: settings.clock24Hour ? '2-digit' : 'numeric',
+    minute: '2-digit',
+    ...(settings.clockShowSeconds ? { second: '2-digit' } : {}),
+    hourCycle: settings.clock24Hour ? 'h23' : 'h12',
+  });
+
+  const parts = formatter.formatToParts(date);
+  for (let i = 0; i < parts.length; i += 1) {
+    const part = parts[i];
+    if (part.type === 'dayPeriod') {
+      const periodSpan = document.createElement('span');
+      periodSpan.className = 'clock-period';
+      periodSpan.textContent = part.value;
+      timeEl.append(periodSpan);
+    } else if (
+      part.type === 'literal' &&
+      part.value.trim() === '' &&
+      (parts[i - 1]?.type === 'dayPeriod' || parts[i + 1]?.type === 'dayPeriod')
+    ) {
+      // Spacing around dayPeriod is handled by .clock-period CSS margin-inline.
+      continue;
+    } else {
+      timeEl.append(document.createTextNode(part.value));
+    }
+  }
+  return timeEl;
+}
+
+function buildClockDateElement(date, locale) {
+  const pad2 = n => String(n).padStart(2, '0');
+  const timeEl = document.createElement('time');
+  timeEl.dateTime = `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+
+  if (locale.toLowerCase().startsWith('zh')) {
+    const md = new Intl.DateTimeFormat(locale, { month: 'long', day: 'numeric' }).format(date);
+    const wd = new Intl.DateTimeFormat(locale, { weekday: 'long' }).format(date);
+    timeEl.textContent = `${md} ${wd}`;
+  } else {
+    timeEl.textContent = new Intl.DateTimeFormat(locale, {
+      weekday: 'long',
+      month: 'long',
+      day: 'numeric',
+    }).format(date);
+  }
+  return timeEl;
+}
+
+function formatTimeOfDayGreeting(date, settings) {
+  const hour = date.getHours();
+  let slot;
+  let fallback;
+  if (hour < 5) {
+    slot = 'late_night';
+    fallback = 'Good evening';
+  } else if (hour < 12) {
+    slot = 'morning';
+    fallback = 'Good morning';
+  } else if (hour < 14) {
+    slot = 'noon';
+    fallback = 'Good afternoon';
+  } else if (hour < 18) {
+    slot = 'afternoon';
+    fallback = 'Good afternoon';
+  } else {
+    slot = 'evening';
+    fallback = 'Good evening';
+  }
+
+  const name = settings.greetingName.trim();
+  if (name) {
+    return t(`time_greeting_${slot}_named`, `${fallback}, $1`, [name]);
+  }
+  return t(`time_greeting_${slot}`, fallback);
+}
+
 function renderGreeting(settings) {
+  const mode = settings.greetingMode;
+
+  if (!settings.showGreeting) {
+    stopGreetingTicker();
+    greetingBlock.hidden = true;
+    greetingHeading.textContent = '';
+    greetingSubtext.hidden = true;
+    greetingSubtext.textContent = '';
+    document.documentElement.dataset.greetingReady = 'true';
+    return;
+  }
+
+  if (mode === 'clock') {
+    const now = new Date();
+    const locale = getActiveLocale();
+    greetingBlock.hidden = false;
+    greetingHeading.removeAttribute('lang');
+    greetingHeading.replaceChildren(buildClockTimeElement(now, settings, locale));
+    if (settings.clockShowDate) {
+      greetingSubtext.replaceChildren(buildClockDateElement(now, locale));
+      greetingSubtext.hidden = false;
+    } else {
+      greetingSubtext.hidden = true;
+      greetingSubtext.textContent = '';
+    }
+    document.documentElement.dataset.greetingReady = 'true';
+    scheduleGreetingTicker(settings);
+    return;
+  }
+
+  if (mode === 'time_greeting') {
+    const now = new Date();
+    greetingBlock.hidden = false;
+    greetingHeading.removeAttribute('lang');
+    greetingHeading.textContent = formatTimeOfDayGreeting(now, settings);
+    greetingSubtext.hidden = true;
+    greetingSubtext.textContent = '';
+    document.documentElement.dataset.greetingReady = 'true';
+    scheduleGreetingTicker(settings);
+    return;
+  }
+
+  // Custom text mode
+  stopGreetingTicker();
+  greetingSubtext.hidden = true;
+  greetingSubtext.textContent = '';
   const trimmed = settings.greeting.trim();
-  if (!settings.showGreeting || !trimmed) {
-    greetingHeading.hidden = true;
+  if (!trimmed) {
+    greetingBlock.hidden = true;
     greetingHeading.textContent = '';
   } else {
-    greetingHeading.hidden = false;
+    greetingBlock.hidden = false;
     greetingHeading.textContent = settings.greeting;
     if (settings.greeting === THEME.DEFAULT_GREETING) {
       greetingHeading.setAttribute('lang', 'en');
@@ -502,6 +689,7 @@ function renderGreeting(settings) {
       greetingHeading.removeAttribute('lang');
     }
   }
+  document.documentElement.dataset.greetingReady = 'true';
 }
 
 // Reusable fused dropdown select controller
@@ -1553,14 +1741,26 @@ function syncUiFromSettings(settings) {
 
   syncColorPickerControls(settings.customColor);
 
-  // Greeting
+  // Greeting / Heading
   showGreetingToggle.checked = settings.showGreeting;
   greetingControls.hidden = !settings.showGreeting;
-  renderGreeting(settings);
+  for (const input of greetingModeInputs) {
+    input.checked = input.value === settings.greetingMode;
+  }
+  greetingCustomWrap.hidden = settings.greetingMode !== 'custom';
+  greetingClockWrap.hidden = settings.greetingMode !== 'clock';
+  greetingTimeWrap.hidden = settings.greetingMode !== 'time_greeting';
+  clock24hToggle.checked = settings.clock24Hour;
+  clockSecondsToggle.checked = settings.clockShowSeconds;
+  clockDateToggle.checked = settings.clockShowDate;
   if (document.activeElement !== greetingInput) {
     greetingInput.value = settings.greeting;
   }
+  if (document.activeElement !== greetingNameInput) {
+    greetingNameInput.value = settings.greetingName;
+  }
   greetingResetBtn.disabled = settings.greeting === THEME.DEFAULT_GREETING;
+  renderGreeting(settings);
 
   // Search box & provider
   showSearchToggle.checked = settings.showSearch;
@@ -1765,7 +1965,7 @@ bgRemoveBtn.addEventListener('click', async () => {
 
 bgDimSlider.addEventListener('input', () => {
   const dim = Number(bgDimSlider.value);
-  bgDimSlider.style.setProperty('--slider-pct', `${(dim / 65) * 100}%`);
+  bgDimSlider.style.setProperty('--slider-pct', `${(dim / THEME.BG_DIM_MAX) * 100}%`);
   bgDimValue.textContent = `${dim}%`;
   updateSettings({ backgroundDim: dim }, { immediate: false });
 });
@@ -1774,10 +1974,29 @@ bgDimSlider.addEventListener('change', () => {
   persistSettings(currentSettings);
 });
 
-// Greeting visibility & input handlers
+bgBlurSlider.addEventListener('input', () => {
+  const blur = Number(bgBlurSlider.value);
+  bgBlurSlider.style.setProperty('--slider-pct', `${(blur / THEME.BG_BLUR_MAX) * 100}%`);
+  bgBlurValue.textContent = `${blur}px`;
+  updateSettings({ backgroundBlur: blur }, { immediate: false });
+});
+
+bgBlurSlider.addEventListener('change', () => {
+  persistSettings(currentSettings);
+});
+
+// Greeting visibility, mode & input handlers
 showGreetingToggle.addEventListener('change', () => {
   updateSettings({ showGreeting: showGreetingToggle.checked }, { immediate: true });
 });
+
+for (const input of greetingModeInputs) {
+  input.addEventListener('change', () => {
+    if (input.checked) {
+      updateSettings({ greetingMode: input.value }, { immediate: true });
+    }
+  });
+}
 
 greetingInput.addEventListener('input', () => {
   updateSettings({ greeting: greetingInput.value }, { immediate: false });
@@ -1791,6 +2010,26 @@ greetingResetBtn.addEventListener('click', () => {
   greetingInput.value = THEME.DEFAULT_GREETING;
   updateSettings({ greeting: THEME.DEFAULT_GREETING }, { immediate: true });
   greetingInput.focus();
+});
+
+clock24hToggle.addEventListener('change', () => {
+  updateSettings({ clock24Hour: clock24hToggle.checked }, { immediate: true });
+});
+
+clockSecondsToggle.addEventListener('change', () => {
+  updateSettings({ clockShowSeconds: clockSecondsToggle.checked }, { immediate: true });
+});
+
+clockDateToggle.addEventListener('change', () => {
+  updateSettings({ clockShowDate: clockDateToggle.checked }, { immediate: true });
+});
+
+greetingNameInput.addEventListener('input', () => {
+  updateSettings({ greetingName: greetingNameInput.value }, { immediate: false });
+});
+
+greetingNameInput.addEventListener('change', () => {
+  persistSettings(currentSettings);
 });
 
 // Search box visibility, engine & suggestions handlers
@@ -2184,6 +2423,7 @@ resetAllBtn.addEventListener('click', async () => {
     hiddenTopSites: [],
   };
   greetingInput.value = defaults.greeting;
+  greetingNameInput.value = defaults.greetingName;
   customSearchInput.value = defaults.customSearchUrl;
   updateSettings(defaults, { immediate: true });
 });
@@ -2379,7 +2619,22 @@ window.addEventListener('storage', event => {
   }
 });
 
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') {
+    stopGreetingTicker();
+  } else if (currentSettings.showGreeting && currentSettings.greetingMode !== 'custom') {
+    renderGreeting(currentSettings);
+  }
+});
+
+window.addEventListener('focus', () => {
+  if (currentSettings.showGreeting && currentSettings.greetingMode !== 'custom') {
+    renderGreeting(currentSettings);
+  }
+});
+
 window.addEventListener('pagehide', () => {
+  stopGreetingTicker();
   revokeBgUrl();
   cancelPendingSuggestionFetch();
   SUGGESTIONS.clearCache();

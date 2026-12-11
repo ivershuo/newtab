@@ -71,17 +71,105 @@
   "background_dim": {
     "message": "背景遮罩"
   },
+  "background_blur": {
+    "message": "背景模糊"
+  },
   "background_error": {
     "message": "无法加载该图片，请选择有效的图片文件。"
   },
   "greeting": {
-    "message": "标题文字"
+    "message": "顶部标题"
   },
   "show_greeting": {
-    "message": "显示标题文字"
+    "message": "显示标题"
+  },
+  "greeting_mode": {
+    "message": "标题模式"
+  },
+  "greeting_mode_custom": {
+    "message": "文字"
+  },
+  "greeting_mode_clock": {
+    "message": "时钟"
+  },
+  "greeting_mode_time": {
+    "message": "问候"
+  },
+  "greeting_custom_label": {
+    "message": "自定义标题文字"
   },
   "greeting_placeholder": {
     "message": "输入标题内容"
+  },
+  "clock_24h": {
+    "message": "24 小时制"
+  },
+  "clock_show_seconds": {
+    "message": "显示秒数"
+  },
+  "clock_show_date": {
+    "message": "显示日期"
+  },
+  "greeting_name_label": {
+    "message": "称呼（选填）"
+  },
+  "greeting_name_placeholder": {
+    "message": "例如：小明"
+  },
+  "time_greeting_late_night": {
+    "message": "夜深了"
+  },
+  "time_greeting_late_night_named": {
+    "message": "夜深了，$NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "time_greeting_morning": {
+    "message": "早上好"
+  },
+  "time_greeting_morning_named": {
+    "message": "早上好，$NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "time_greeting_noon": {
+    "message": "中午好"
+  },
+  "time_greeting_noon_named": {
+    "message": "中午好，$NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "time_greeting_afternoon": {
+    "message": "下午好"
+  },
+  "time_greeting_afternoon_named": {
+    "message": "下午好，$NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "time_greeting_evening": {
+    "message": "晚上好"
+  },
+  "time_greeting_evening_named": {
+    "message": "晚上好，$NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
   },
   "search_section": {
     "message": "搜索"

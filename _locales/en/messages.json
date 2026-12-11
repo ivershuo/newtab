@@ -71,17 +71,105 @@
   "background_dim": {
     "message": "Background overlay"
   },
+  "background_blur": {
+    "message": "Background blur"
+  },
   "background_error": {
     "message": "Couldn't load that image. Please choose a valid image file."
   },
   "greeting": {
-    "message": "Greeting"
+    "message": "Heading"
   },
   "show_greeting": {
-    "message": "Show greeting"
+    "message": "Show heading"
+  },
+  "greeting_mode": {
+    "message": "Heading style"
+  },
+  "greeting_mode_custom": {
+    "message": "Text"
+  },
+  "greeting_mode_clock": {
+    "message": "Clock"
+  },
+  "greeting_mode_time": {
+    "message": "Greeting"
+  },
+  "greeting_custom_label": {
+    "message": "Custom heading text"
   },
   "greeting_placeholder": {
-    "message": "Enter greeting text"
+    "message": "Enter heading text"
+  },
+  "clock_24h": {
+    "message": "24-hour clock"
+  },
+  "clock_show_seconds": {
+    "message": "Show seconds"
+  },
+  "clock_show_date": {
+    "message": "Show date"
+  },
+  "greeting_name_label": {
+    "message": "Name (optional)"
+  },
+  "greeting_name_placeholder": {
+    "message": "e.g. Alex"
+  },
+  "time_greeting_late_night": {
+    "message": "Good evening"
+  },
+  "time_greeting_late_night_named": {
+    "message": "Good evening, $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "time_greeting_morning": {
+    "message": "Good morning"
+  },
+  "time_greeting_morning_named": {
+    "message": "Good morning, $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "time_greeting_noon": {
+    "message": "Good afternoon"
+  },
+  "time_greeting_noon_named": {
+    "message": "Good afternoon, $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "time_greeting_afternoon": {
+    "message": "Good afternoon"
+  },
+  "time_greeting_afternoon_named": {
+    "message": "Good afternoon, $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "time_greeting_evening": {
+    "message": "Good evening"
+  },
+  "time_greeting_evening_named": {
+    "message": "Good evening, $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
   },
   "search_section": {
     "message": "Search"

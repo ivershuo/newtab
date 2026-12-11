@@ -114,13 +114,23 @@
   const MAX_SHORTCUTS_MAX = 50;
   const SHORTCUTS_PER_ROW_MIN = 2;
   const SHORTCUTS_PER_ROW_MAX = 10;
+  const GREETING_MODES = ['custom', 'clock', 'time_greeting'];
+  const BG_DIM_MIN = 0;
+  const BG_DIM_MAX = 65;
+  const BG_BLUR_MIN = 0;
+  const BG_BLUR_MAX = 24;
 
   const DEFAULT_SETTINGS = Object.freeze({
     mode: 'device', // 'light' | 'dark' | 'device'
     themeId: 'default_blue', // preset id or 'custom'
     customColor: '#1a73e8',
     showGreeting: true,
+    greetingMode: 'custom', // 'custom' | 'clock' | 'time_greeting'
     greeting: DEFAULT_GREETING,
+    greetingName: '',
+    clock24Hour: true,
+    clockShowSeconds: false,
+    clockShowDate: true,
     showSearch: true,
     searchEngine: 'chrome_default',
     customSearchUrl: '',
@@ -134,6 +144,7 @@
     hiddenTopSites: [],
     hasBackground: false,
     backgroundDim: 24, // 0..65 (%)
+    backgroundBlur: 0, // 0..24 (px)
     backgroundUpdatedAt: 0,
   });
 
@@ -1191,9 +1202,20 @@
     }
     merged.customColor = normalizeHex(merged.customColor);
     merged.showGreeting = merged.showGreeting !== false;
+    if (!GREETING_MODES.includes(merged.greetingMode)) {
+      merged.greetingMode = DEFAULT_SETTINGS.greetingMode;
+    }
     if (typeof merged.greeting !== 'string') {
       merged.greeting = DEFAULT_GREETING;
     }
+    if (typeof merged.greetingName !== 'string') {
+      merged.greetingName = '';
+    } else {
+      merged.greetingName = merged.greetingName.slice(0, 60);
+    }
+    merged.clock24Hour = merged.clock24Hour !== false;
+    merged.clockShowSeconds = Boolean(merged.clockShowSeconds);
+    merged.clockShowDate = merged.clockShowDate !== false;
     merged.showSearch = merged.showSearch !== false;
     if (!SEARCH_ENGINES.some(engine => engine.id === merged.searchEngine)) {
       merged.searchEngine = DEFAULT_SETTINGS.searchEngine;
@@ -1218,7 +1240,12 @@
     merged.customShortcuts = sanitizeCustomShortcuts(merged.customShortcuts);
     merged.hiddenTopSites = sanitizeHiddenTopSites(merged.hiddenTopSites);
     merged.hasBackground = Boolean(merged.hasBackground);
-    merged.backgroundDim = clamp(Number(merged.backgroundDim) || 0, 0, 65);
+    merged.backgroundDim = clamp(Math.round(Number(merged.backgroundDim) || 0), BG_DIM_MIN, BG_DIM_MAX);
+    merged.backgroundBlur = clamp(
+      Math.round(Number(merged.backgroundBlur) || 0),
+      BG_BLUR_MIN,
+      BG_BLUR_MAX
+    );
     merged.backgroundUpdatedAt = Number(merged.backgroundUpdatedAt) || 0;
     return merged;
   }
@@ -1255,6 +1282,7 @@
       '--panel-border': ld(theme.light.panelBorder, theme.dark.panelBorder),
       '--panel-muted': ld(theme.light.panelMuted, theme.dark.panelMuted),
       '--bg-dim': (settings.backgroundDim / 100).toFixed(2),
+      '--bg-blur': `${settings.backgroundBlur}px`,
       '--shortcuts-columns': String(settings.shortcutsPerRow),
     };
 
@@ -1263,8 +1291,12 @@
     }
 
     root.dataset.hasBg = settings.hasBackground ? 'true' : 'false';
-    root.dataset.greetingHidden =
-      !settings.showGreeting || settings.greeting.trim() === '' ? 'true' : 'false';
+    root.dataset.hasBgBlur =
+      settings.hasBackground && settings.backgroundBlur > 0 ? 'true' : 'false';
+    root.dataset.greetingMode = settings.greetingMode;
+    const isCustomEmpty =
+      settings.greetingMode === 'custom' && settings.greeting.trim() === '';
+    root.dataset.greetingHidden = !settings.showGreeting || isCustomEmpty ? 'true' : 'false';
     root.dataset.searchHidden = settings.showSearch ? 'false' : 'true';
     root.dataset.shortcutsHidden = settings.showShortcuts ? 'false' : 'true';
     return settings;
@@ -1296,6 +1328,11 @@
     MAX_SHORTCUTS_MAX,
     SHORTCUTS_PER_ROW_MIN,
     SHORTCUTS_PER_ROW_MAX,
+    GREETING_MODES,
+    BG_DIM_MIN,
+    BG_DIM_MAX,
+    BG_BLUR_MIN,
+    BG_BLUR_MAX,
     PRESET_THEMES,
     SEARCH_ENGINES,
     SUGGESTION_PROVIDERS,
