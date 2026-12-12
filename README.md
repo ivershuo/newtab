@@ -1,6 +1,6 @@
-# New Tab
+# NilTab
 
-A clean, deeply customizable Manifest V3 Chrome New Tab extension — minimal by default, with optional themes, wallpapers, heading & minimal clock modes, search suggestions, AI mode, and website shortcuts.
+A quiet, local-first Manifest V3 Chrome New Tab extension — minimal by default, yours to shape on demand, or leave completely blank.
 
 ## Features
 

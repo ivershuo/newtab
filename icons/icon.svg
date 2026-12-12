@@ -1,8 +1,29 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 64 64">
-  <g fill="none">
-    <rect x="8" y="12" width="48" height="40" rx="8" stroke="#FFF" stroke-width="6"/>
-    <path d="M10 28h44" stroke="#FFF" stroke-width="6"/>
-    <rect x="10" y="14" width="44" height="36" rx="6" stroke="#000" stroke-width="4"/>
-    <path d="M10 26h44" stroke="#000" stroke-width="4"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="wing-top" x1="30" y1="21" x2="108" y2="55" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#e0f2fe"/>
+      <stop offset="100%" stop-color="#93c5fd"/>
+    </linearGradient>
+    <linearGradient id="spine-mid" x1="56" y1="73" x2="110" y2="25" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1e3a8a"/>
+      <stop offset="100%" stop-color="#4f46e5"/>
+    </linearGradient>
+    <linearGradient id="wing-low" x1="70" y1="73" x2="106" y2="29" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2563eb"/>
+      <stop offset="100%" stop-color="#38bdf8"/>
+    </linearGradient>
+    <linearGradient id="tail-rear" x1="18" y1="85" x2="70" y2="65" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#a5b4fc"/>
+      <stop offset="100%" stop-color="#60a5fa"/>
+    </linearGradient>
+    <filter id="soft-shadow" x="6" y="12" width="116" height="110" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#1e3a8a" flood-opacity="0.16"/>
+    </filter>
+  </defs>
+  <g filter="url(#soft-shadow)">
+    <path d="M58 59 L18 85 L70 73 Z" fill="url(#tail-rear)"/>
+    <path d="M110 25 L30 21 L58 59 Z" fill="url(#wing-top)"/>
+    <path d="M110 25 L58 59 L70 73 Z" fill="url(#spine-mid)"/>
+    <path d="M110 25 L70 73 L84 107 Z" fill="url(#wing-low)"/>
   </g>
 </svg>

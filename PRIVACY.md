@@ -1,10 +1,10 @@
-# Privacy Policy for New Tab
+# Privacy Policy for NilTab
 
-Last updated: December 12, 2026
+Last updated: December 13, 2026
 
 ## Overview
 
-New Tab is designed to work completely locally in your browser. We do not collect, sell, share, or transmit any personal information, browsing history, or usage analytics.
+NilTab (formerly New Tab) is designed to work completely locally in your browser. We do not collect, sell, share, or transmit any personal information, browsing history, or usage analytics.
 
 ## Data Stored Locally on Your Device
 
@@ -16,7 +16,7 @@ All customization data is stored exclusively on your device and never leaves you
 
 ## Search Queries, AI Prompts & Optional Search Suggestions
 
-New Tab does not log, store, or track what you search or ask AI services.
+NilTab does not log, store, or track what you search or ask AI services.
 
 - When using **Chrome default**, your search text is passed directly to Chrome's built-in `chrome.search` API to open your browser's configured default search engine.
 - When using another built-in search engine (such as Google, Bing, Baidu, DuckDuckGo, Yahoo, Yandex, Perplexity, or Kagi), an opt-in AI service (such as ChatGPT, ChatGPT Temporary Chat, Claude, Perplexity, Google AI Mode, or Grok), or a custom URL you configured, the extension navigates the tab directly to that provider's URL with your query.

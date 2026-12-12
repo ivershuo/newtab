@@ -191,7 +191,7 @@ function t(key, fallback = '', substitutions) {
 function applyLocalization() {
   const lang = t('search_language', 'en');
   document.documentElement.lang = lang;
-  document.title = t('name', 'New Tab');
+  document.title = t('page_title', 'New Tab');
 
   const searchLabel = t('search_label', 'Search the web');
   searchInput.placeholder = searchLabel;
