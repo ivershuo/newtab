@@ -1,6 +1,6 @@
 # Privacy Policy for New Tab
 
-Last updated: December 11, 2026
+Last updated: December 12, 2026
 
 ## Overview
 
