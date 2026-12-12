@@ -25,13 +25,26 @@
       <div class="search-anchor">
         <div id="search-box-wrap" class="search-box-wrap">
           <div class="search-input-row">
-            <svg class="search-lead-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="11" cy="11" r="7"></circle>
-              <path d="m20 20-3.5-3.5"></path>
-            </svg>
-            <input
+            <button
+              id="search-mode-btn"
+              class="search-mode-btn"
+              type="button"
+              aria-pressed="false"
+              tabindex="-1"
+              aria-hidden="true"
+            >
+              <svg class="search-lead-icon search-lead-icon-web" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="7"></circle>
+                <path d="m20 20-3.5-3.5"></path>
+              </svg>
+              <svg class="search-lead-icon search-lead-icon-ai" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"></path>
+                <path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"></path>
+              </svg>
+            </button>
+            <textarea
               id="search-input"
-              type="search"
+              rows="1"
               role="combobox"
               aria-autocomplete="list"
               aria-expanded="false"
@@ -40,8 +53,58 @@
               placeholder="Search the web"
               autocomplete="off"
               enterkeyhint="search"
+            ></textarea>
+            <button
+              id="ai-inline-picker-btn"
+              class="ai-picker-btn ai-inline-picker-btn"
+              type="button"
+              aria-haspopup="listbox"
+              aria-expanded="false"
+              aria-controls="ai-mode-menu"
+              aria-label="Choose AI service"
+              data-i18n-aria="ai_choose_provider"
+              hidden
             >
+              <span class="ai-picker-label">ChatGPT</span>
+              <svg class="ai-picker-chevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m6 9 6 6 6-6"></path>
+              </svg>
+            </button>
           </div>
+
+          <div id="ai-composer-bar" class="ai-composer-bar" hidden>
+            <button
+              id="ai-footer-picker-btn"
+              class="ai-picker-btn ai-footer-picker-btn"
+              type="button"
+              aria-haspopup="listbox"
+              aria-expanded="false"
+              aria-controls="ai-mode-menu"
+              aria-label="Choose AI service"
+              data-i18n-aria="ai_choose_provider"
+            >
+              <span class="ai-picker-label">ChatGPT</span>
+              <svg class="ai-picker-chevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m6 9 6 6 6-6"></path>
+              </svg>
+            </button>
+            <div class="ai-composer-actions">
+              <span class="ai-newline-hint" data-i18n="ai_newline_hint">Shift + Enter for new line</span>
+              <button
+                id="ai-send-btn"
+                class="ai-send-btn"
+                type="submit"
+                aria-label="Send to AI"
+                data-i18n-aria="ai_send"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 19V5"></path>
+                  <path d="m5 12 7-7 7 7"></path>
+                </svg>
+              </button>
+            </div>
+          </div>
+
           <ul
             id="search-suggestions"
             class="search-suggestions"
@@ -51,6 +114,14 @@
             hidden
           ></ul>
         </div>
+        <ul
+          id="ai-mode-menu"
+          class="ai-mode-menu"
+          role="listbox"
+          aria-label="AI service"
+          data-i18n-aria="ai_provider_label"
+          hidden
+        ></ul>
       </div>
     </form>
     <p id="search-status" role="status"></p>
@@ -440,6 +511,61 @@
           </div>
 
           <p id="suggestion-perm-error" class="field-error" role="alert"></p>
+
+          <div class="sub-toggle-row section-divider">
+            <div class="sub-toggle-copy">
+              <label class="sub-toggle-label" for="show-ai-toggle" data-i18n="ai_mode">AI mode</label>
+              <p class="field-hint" data-i18n="ai_mode_hint">Switch the search box to ask an AI service directly.</p>
+            </div>
+            <input
+              id="show-ai-toggle"
+              class="toggle-switch"
+              type="checkbox"
+              role="switch"
+              aria-label="AI mode"
+              data-i18n-aria="ai_mode"
+            >
+          </div>
+
+          <div id="ai-controls" class="ai-controls" hidden>
+            <div class="field-group">
+              <label class="field-label" for="ai-services-trigger" data-i18n="ai_services_label">AI services</label>
+              <div id="ai-services-select" class="fused-select-anchor">
+                <div class="fused-select">
+                  <button
+                    id="ai-services-trigger"
+                    class="fused-select-trigger"
+                    type="button"
+                    role="combobox"
+                    aria-haspopup="listbox"
+                    aria-expanded="false"
+                    aria-controls="ai-services-listbox"
+                  >
+                    <span class="fused-select-label"></span>
+                    <svg class="fused-select-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="m6 9 6 6 6-6"></path>
+                    </svg>
+                  </button>
+                  <ul
+                    id="ai-services-listbox"
+                    class="fused-select-list"
+                    role="listbox"
+                    aria-multiselectable="true"
+                    hidden
+                  ></ul>
+                </div>
+              </div>
+            </div>
+
+            <div id="ai-custom-list" class="ai-custom-list" hidden></div>
+
+            <button
+              id="drawer-add-ai-btn"
+              class="panel-btn panel-btn-tonal"
+              type="button"
+              data-i18n="add_custom_ai"
+            >Add custom AI</button>
+          </div>
         </div>
       </section>
 
@@ -519,6 +645,18 @@
             >
           </div>
 
+          <div class="sub-toggle-row">
+            <label class="sub-toggle-label" for="shortcuts-newtab-toggle" data-i18n="shortcuts_open_newtab">Open shortcuts in new tab</label>
+            <input
+              id="shortcuts-newtab-toggle"
+              class="toggle-switch"
+              type="checkbox"
+              role="switch"
+              aria-label="Open shortcuts in new tab"
+              data-i18n-aria="shortcuts_open_newtab"
+            >
+          </div>
+
           <div class="shortcuts-drawer-actions">
             <button id="drawer-add-shortcut-btn" class="panel-btn panel-btn-tonal" type="button" data-i18n="add_shortcut">Add shortcut</button>
             <button id="grant-favicon-btn" class="panel-btn" type="button" data-i18n="enable_favicons" hidden>Show site icons</button>
@@ -576,6 +714,52 @@
       <footer class="modal-footer">
         <button id="shortcut-dialog-cancel" class="panel-btn" type="button" data-i18n="cancel">Cancel</button>
         <button id="shortcut-dialog-save" class="panel-btn panel-btn-primary" type="submit" data-i18n="save">Done</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="ai-provider-dialog" class="modal-dialog" aria-labelledby="ai-dialog-title">
+    <form id="ai-dialog-form" class="modal-form" method="dialog" novalidate>
+      <header class="modal-header">
+        <h2 id="ai-dialog-title" class="modal-title" data-i18n="add_custom_ai">Add custom AI</h2>
+        <button id="ai-dialog-close" class="icon-btn" type="button" aria-label="Close" data-i18n-aria="close">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 6 6 18"></path>
+            <path d="m6 6 12 12"></path>
+          </svg>
+        </button>
+      </header>
+      <div class="modal-body">
+        <div class="field-group">
+          <label class="field-label" for="ai-name-input" data-i18n="shortcut_name">Name</label>
+          <input
+            id="ai-name-input"
+            class="text-field"
+            type="text"
+            maxlength="40"
+            autocomplete="off"
+            placeholder="Optional"
+            data-i18n-placeholder="shortcut_name_placeholder"
+          >
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="ai-url-input" data-i18n="custom_ai_url">Custom AI URL</label>
+          <input
+            id="ai-url-input"
+            class="text-field"
+            type="url"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="https://example.com/?q=%s"
+            required
+          >
+          <p class="field-hint" data-i18n="custom_search_hint">Use %s where the search query goes</p>
+        </div>
+        <p id="ai-dialog-error" class="field-error" role="alert"></p>
+      </div>
+      <footer class="modal-footer">
+        <button id="ai-dialog-cancel" class="panel-btn" type="button" data-i18n="cancel">Cancel</button>
+        <button id="ai-dialog-save" class="panel-btn panel-btn-primary" type="submit" data-i18n="save">Done</button>
       </footer>
     </form>
   </dialog>

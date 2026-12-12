@@ -20,6 +20,12 @@ const searchBoxWrap = document.querySelector('#search-box-wrap');
 const searchInput = document.querySelector('#search-input');
 const searchSuggestionsList = document.querySelector('#search-suggestions');
 const searchStatus = document.querySelector('#search-status');
+const searchModeBtn = document.querySelector('#search-mode-btn');
+const aiInlinePickerBtn = document.querySelector('#ai-inline-picker-btn');
+const aiComposerBar = document.querySelector('#ai-composer-bar');
+const aiFooterPickerBtn = document.querySelector('#ai-footer-picker-btn');
+const aiSendBtn = document.querySelector('#ai-send-btn');
+const aiModeMenu = document.querySelector('#ai-mode-menu');
 
 const shortcutsSection = document.querySelector('#shortcuts-section');
 const shortcutsGrid = document.querySelector('#shortcuts-grid');
@@ -74,6 +80,19 @@ const suggestionPermBanner = document.querySelector('#suggestion-perm-banner');
 const suggestionPermText = document.querySelector('#suggestion-perm-text');
 const suggestionGrantBtn = document.querySelector('#suggestion-grant-btn');
 const suggestionPermError = document.querySelector('#suggestion-perm-error');
+const showAiToggle = document.querySelector('#show-ai-toggle');
+const aiControls = document.querySelector('#ai-controls');
+const aiServicesSelectEl = document.querySelector('#ai-services-select');
+const aiCustomList = document.querySelector('#ai-custom-list');
+const drawerAddAiBtn = document.querySelector('#drawer-add-ai-btn');
+const aiDialog = document.querySelector('#ai-provider-dialog');
+const aiDialogTitle = document.querySelector('#ai-dialog-title');
+const aiDialogForm = document.querySelector('#ai-dialog-form');
+const aiDialogCloseBtn = document.querySelector('#ai-dialog-close');
+const aiDialogCancelBtn = document.querySelector('#ai-dialog-cancel');
+const aiNameInput = document.querySelector('#ai-name-input');
+const aiUrlInput = document.querySelector('#ai-url-input');
+const aiDialogError = document.querySelector('#ai-dialog-error');
 
 const showShortcutsToggle = document.querySelector('#show-shortcuts-toggle');
 const shortcutsControls = document.querySelector('#shortcuts-controls');
@@ -84,6 +103,7 @@ const shortcutsPerRowDecBtn = document.querySelector('#shortcuts-per-row-dec');
 const shortcutsPerRowInput = document.querySelector('#shortcuts-per-row-input');
 const shortcutsPerRowIncBtn = document.querySelector('#shortcuts-per-row-inc');
 const fillTopSitesToggle = document.querySelector('#fill-topsites-toggle');
+const shortcutsNewTabToggle = document.querySelector('#shortcuts-newtab-toggle');
 const drawerAddShortcutBtn = document.querySelector('#drawer-add-shortcut-btn');
 const grantFaviconBtn = document.querySelector('#grant-favicon-btn');
 const restoreTopSitesBtn = document.querySelector('#restore-topsites-btn');
@@ -136,7 +156,12 @@ let dropPosition = 'before';
 let toastTimer = null;
 let toastUndoAction = null;
 
-// Search suggestions runtime state
+// Search suggestions & AI mode runtime state
+let aiModeActive = false;
+let aiMenuActiveIndex = -1;
+let aiMenuProviders = [];
+let activeAiPickerBtn = null;
+let editingAiProviderId = null;
 let activeSuggestions = [];
 let highlightedSuggestionIndex = -1;
 let originalTypedQuery = '';
@@ -854,7 +879,7 @@ function createFusedSelect(anchorEl, onChange) {
     if (event.key === 'ArrowDown') {
       event.preventDefault();
       if (!isOpen) {
-        open();
+        open({ focusKeyboard: true });
       } else {
         activeIndex = (activeIndex + 1) % options.length;
         syncActiveVisual();
@@ -862,7 +887,7 @@ function createFusedSelect(anchorEl, onChange) {
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
       if (!isOpen) {
-        open();
+        open({ focusKeyboard: true });
       } else {
         activeIndex = (activeIndex - 1 + options.length) % options.length;
         syncActiveVisual();
@@ -903,6 +928,208 @@ function createFusedSelect(anchorEl, onChange) {
   return api;
 }
 
+function createFusedMultiSelect(anchorEl, { onToggle, formatSummary }) {
+  const shell = anchorEl.querySelector('.fused-select');
+  const trigger = anchorEl.querySelector('.fused-select-trigger');
+  const labelEl = anchorEl.querySelector('.fused-select-label');
+  const listbox = anchorEl.querySelector('.fused-select-list');
+
+  let options = [];
+  let selectedSet = new Set();
+  let lockLastSelected = false;
+  let activeIndex = -1;
+  let isOpen = false;
+
+  function isItemLocked(value) {
+    return lockLastSelected && selectedSet.has(value);
+  }
+
+  function syncActiveVisual() {
+    const items = listbox.querySelectorAll('.fused-select-option');
+    items.forEach((el, idx) => {
+      el.classList.toggle('is-active', idx === activeIndex);
+    });
+    if (activeIndex >= 0 && items[activeIndex]) {
+      const activeEl = items[activeIndex];
+      trigger.setAttribute('aria-activedescendant', activeEl.id);
+      activeEl.scrollIntoView({ block: 'nearest' });
+    } else {
+      trigger.removeAttribute('aria-activedescendant');
+    }
+  }
+
+  function syncSelectedVisual() {
+    const selectedOptions = options.filter(opt => selectedSet.has(opt.value));
+    labelEl.textContent = formatSummary(selectedOptions);
+    const items = listbox.querySelectorAll('.fused-select-option');
+    items.forEach((el, idx) => {
+      const val = options[idx]?.value;
+      const isSelected = Boolean(val && selectedSet.has(val));
+      el.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+      if (isSelected && lockLastSelected) {
+        el.setAttribute('aria-disabled', 'true');
+      } else {
+        el.removeAttribute('aria-disabled');
+      }
+    });
+  }
+
+  function setOptions(nextOptions) {
+    options = nextOptions;
+    const fragment = document.createDocumentFragment();
+    options.forEach((opt, idx) => {
+      const li = document.createElement('li');
+      li.id = `${listbox.id}-opt-${idx}`;
+      li.className = 'fused-select-option';
+      li.setAttribute('role', 'option');
+      li.setAttribute('aria-selected', selectedSet.has(opt.value) ? 'true' : 'false');
+      li.dataset.value = opt.value;
+
+      const box = document.createElement('span');
+      box.className = 'fused-select-checkbox';
+      box.setAttribute('aria-hidden', 'true');
+      const check = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      check.setAttribute('viewBox', '0 0 24 24');
+      check.setAttribute('fill', 'none');
+      check.setAttribute('stroke', 'currentColor');
+      check.setAttribute('stroke-width', '3');
+      check.setAttribute('stroke-linecap', 'round');
+      check.setAttribute('stroke-linejoin', 'round');
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', 'M20 6 9 17l-5-5');
+      check.append(path);
+      box.append(check);
+
+      const text = document.createElement('span');
+      text.className = 'fused-select-option-text';
+      text.textContent = opt.label;
+
+      li.append(box, text);
+
+      li.addEventListener('mouseenter', () => {
+        activeIndex = idx;
+        syncActiveVisual();
+      });
+
+      li.addEventListener('mousedown', event => {
+        event.preventDefault();
+        toggleIndex(idx);
+      });
+
+      fragment.append(li);
+    });
+    listbox.replaceChildren(fragment);
+    syncSelectedVisual();
+  }
+
+  function setSelection(values, { lockLast = false } = {}) {
+    selectedSet = new Set(values);
+    lockLastSelected = lockLast;
+    syncSelectedVisual();
+  }
+
+  function open({ focusKeyboard = false } = {}) {
+    if (isOpen || !options.length) return;
+    closeAllFusedSelects(api);
+
+    const anchorRect = anchorEl.getBoundingClientRect();
+    const boundsRect = drawerBody
+      ? drawerBody.getBoundingClientRect()
+      : { top: 0, bottom: window.innerHeight };
+    const spaceBelow = boundsRect.bottom - anchorRect.bottom - 10;
+    const spaceAbove = anchorRect.top - boundsRect.top - 10;
+    const estimatedHeight = Math.min(options.length * 34 + 12, 248);
+    const shouldDropup = spaceBelow < estimatedHeight && spaceAbove > spaceBelow;
+
+    shell.classList.toggle('is-dropup', shouldDropup);
+    shell.classList.add('is-open');
+    listbox.hidden = false;
+    trigger.setAttribute('aria-expanded', 'true');
+    isOpen = true;
+
+    activeIndex = focusKeyboard ? 0 : -1;
+    syncActiveVisual();
+  }
+
+  function close({ restoreFocus = false } = {}) {
+    if (!isOpen) return;
+    isOpen = false;
+    activeIndex = -1;
+    shell.classList.remove('is-open', 'is-dropup');
+    listbox.hidden = true;
+    trigger.setAttribute('aria-expanded', 'false');
+    trigger.removeAttribute('aria-activedescendant');
+    if (restoreFocus) {
+      trigger.focus();
+    }
+  }
+
+  function toggleIndex(idx) {
+    const opt = options[idx];
+    if (!opt || isItemLocked(opt.value)) return;
+    onToggle(opt.value);
+  }
+
+  trigger.addEventListener('click', event => {
+    event.stopPropagation();
+    if (isOpen) {
+      close();
+    } else {
+      open();
+    }
+  });
+
+  trigger.addEventListener('keydown', event => {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      if (!isOpen) {
+        open({ focusKeyboard: true });
+      } else {
+        activeIndex = (activeIndex + 1) % options.length;
+        syncActiveVisual();
+      }
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (!isOpen) {
+        open({ focusKeyboard: true });
+      } else {
+        activeIndex = (activeIndex - 1 + options.length) % options.length;
+        syncActiveVisual();
+      }
+    } else if (event.key === 'Home' && isOpen) {
+      event.preventDefault();
+      activeIndex = 0;
+      syncActiveVisual();
+    } else if (event.key === 'End' && isOpen) {
+      event.preventDefault();
+      activeIndex = options.length - 1;
+      syncActiveVisual();
+    } else if ((event.key === 'Enter' || event.key === ' ') && isOpen) {
+      event.preventDefault();
+      if (activeIndex >= 0) {
+        toggleIndex(activeIndex);
+      }
+    } else if (event.key === 'Escape' && isOpen) {
+      event.preventDefault();
+      event.stopPropagation();
+      close({ restoreFocus: true });
+    } else if (event.key === 'Tab' && isOpen) {
+      close();
+    }
+  });
+
+  const api = {
+    anchorEl,
+    setOptions,
+    setSelection,
+    open,
+    close,
+    isOpen: () => isOpen,
+  };
+  fusedSelectInstances.add(api);
+  return api;
+}
+
 const searchEngineSelect = createFusedSelect(searchEngineSelectEl, value => {
   searchStatus.textContent = '';
   customSearchError.textContent = '';
@@ -922,6 +1149,28 @@ const suggestionSourceSelect = createFusedSelect(suggestionSourceSelectEl, value
   updateSettings({ suggestionProvider: value }, { immediate: true });
 });
 
+const aiServicesSelect = createFusedMultiSelect(aiServicesSelectEl, {
+  onToggle(providerId) {
+    const next = new Set(currentSettings.enabledAiProviders);
+    if (next.has(providerId)) {
+      if (next.size + currentSettings.customAiProviders.length <= 1) return;
+      next.delete(providerId);
+    } else {
+      next.add(providerId);
+    }
+    const ordered = THEME.AI_PROVIDERS.map(p => p.id).filter(id => next.has(id));
+    updateSettings({ enabledAiProviders: ordered }, { immediate: true });
+  },
+  formatSummary(selectedOptions) {
+    if (selectedOptions.length === 0) {
+      return t('ai_services_none', 'None selected');
+    }
+    const names = selectedOptions.slice(0, 2).map(opt => opt.shortLabel || opt.label);
+    const extra = selectedOptions.length - names.length;
+    return extra > 0 ? `${names.join(', ')} +${extra}` : names.join(', ');
+  },
+});
+
 function renderSearchEngineOptions() {
   searchEngineSelect.setOptions(
     THEME.SEARCH_ENGINES.map(engine => ({
@@ -936,6 +1185,16 @@ function renderSuggestionSourceOptions() {
     THEME.SUGGESTION_PROVIDERS.map(provider => ({
       value: provider.id,
       label: t(provider.nameKey, provider.fallbackName),
+    }))
+  );
+}
+
+function renderAiServiceOptions() {
+  aiServicesSelect.setOptions(
+    THEME.AI_PROVIDERS.map(provider => ({
+      value: provider.id,
+      label: t(provider.nameKey, provider.fallbackName),
+      shortLabel: t(provider.shortNameKey, provider.fallbackShortName),
     }))
   );
 }
@@ -1314,6 +1573,10 @@ function renderShortcuts(settings) {
     link.href = item.url;
     link.title = item.title;
     link.draggable = false;
+    if (settings.shortcutsOpenInNewTab) {
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+    }
 
     const titleSpan = document.createElement('span');
     titleSpan.className = 'shortcut-title';
@@ -1589,7 +1852,12 @@ function scheduleSuggestionFetch(rawQuery) {
     suggestDebounceTimer = null;
   }
 
-  if (!currentSettings.showSearch || !currentSettings.showSearchSuggestions || isComposing) {
+  if (
+    !currentSettings.showSearch ||
+    !currentSettings.showSearchSuggestions ||
+    aiModeActive ||
+    isComposing
+  ) {
     cancelPendingSuggestionFetch({ abortInFlight: true });
     closeSuggestions();
     return;
@@ -1685,7 +1953,165 @@ function buildSearchTargetUrl(settings, query) {
   return engine.urlTemplate.replaceAll('%s', encoded);
 }
 
+function generateCustomAiId() {
+  if (globalThis.crypto?.randomUUID) {
+    return `ai_${crypto.randomUUID().slice(0, 8)}`;
+  }
+  return `ai_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+}
+
+function getActiveAiProviders(settings) {
+  const enabledSet = new Set(settings.enabledAiProviders);
+  const builtins = THEME.AI_PROVIDERS.filter(p => enabledSet.has(p.id)).map(p => ({
+    id: p.id,
+    name: t(p.nameKey, p.fallbackName),
+    shortName: t(p.shortNameKey, p.fallbackShortName),
+    urlTemplate: p.urlTemplate,
+    isCustom: false,
+  }));
+  const customs = settings.customAiProviders.map(item => ({
+    id: item.id,
+    name: item.name,
+    shortName: item.name,
+    urlTemplate: item.url,
+    host: item.host,
+    isCustom: true,
+  }));
+  return [...builtins, ...customs];
+}
+
+function getSelectedAiProvider(settings) {
+  const list = getActiveAiProviders(settings);
+  return list.find(provider => provider.id === settings.aiProvider) || list[0] || null;
+}
+
+function buildAiTargetUrl(settings, query) {
+  const provider = getSelectedAiProvider(settings);
+  if (!provider?.urlTemplate) {
+    throw new Error('INVALID_CUSTOM_SEARCH_URL');
+  }
+  const encoded = encodeURIComponent(query);
+  return provider.urlTemplate.replaceAll('%s', encoded).replaceAll('{query}', encoded);
+}
+
+function syncAiMenuPosition() {
+  if (aiModeMenu.hidden) return;
+  aiModeMenu.style.top = `${searchBoxWrap.offsetHeight + 6}px`;
+  aiModeMenu.classList.toggle('is-align-start', activeAiPickerBtn === aiFooterPickerBtn);
+}
+
+function syncAiMenuActiveVisual() {
+  const items = aiModeMenu.querySelectorAll('.ai-mode-option');
+  items.forEach((el, idx) => {
+    el.classList.toggle('is-active', idx === aiMenuActiveIndex);
+  });
+  if (activeAiPickerBtn) {
+    if (aiMenuActiveIndex >= 0 && items[aiMenuActiveIndex]) {
+      const activeEl = items[aiMenuActiveIndex];
+      activeAiPickerBtn.setAttribute('aria-activedescendant', activeEl.id);
+      activeEl.scrollIntoView({ block: 'nearest' });
+    } else {
+      activeAiPickerBtn.removeAttribute('aria-activedescendant');
+    }
+  }
+}
+
+function closeAiModeMenu({ restoreFocus = false } = {}) {
+  if (aiModeMenu.hidden) return;
+  const trigger = activeAiPickerBtn;
+  aiModeMenu.hidden = true;
+  aiMenuActiveIndex = -1;
+  activeAiPickerBtn = null;
+  for (const btn of [aiInlinePickerBtn, aiFooterPickerBtn]) {
+    btn.setAttribute('aria-expanded', 'false');
+    btn.removeAttribute('aria-activedescendant');
+  }
+  if (restoreFocus && trigger && !trigger.hidden) {
+    trigger.focus();
+  }
+}
+
+function selectAiProviderFromMenu(providerId) {
+  aiModeActive = true;
+  searchStatus.textContent = '';
+  cancelPendingSuggestionFetch();
+  closeSuggestions();
+  closeAiModeMenu();
+  if (currentSettings.aiProvider !== providerId) {
+    updateSettings({ aiProvider: providerId }, { immediate: true });
+  } else {
+    syncAiModeUi(currentSettings);
+  }
+  searchInput.focus();
+}
+
+function openAiModeMenu(triggerBtn) {
+  if (!currentSettings.showSearch || !currentSettings.showAiMode || !aiModeActive) return;
+  aiMenuProviders = getActiveAiProviders(currentSettings);
+  if (aiMenuProviders.length <= 1) return;
+
+  closeSuggestions();
+  closeShortcutMenu();
+  activeAiPickerBtn = triggerBtn;
+
+  const fragment = document.createDocumentFragment();
+  aiMenuProviders.forEach((provider, idx) => {
+    const li = document.createElement('li');
+    li.id = `ai-mode-opt-${idx}`;
+    li.className = 'ai-mode-option';
+    li.setAttribute('role', 'option');
+    li.setAttribute(
+      'aria-selected',
+      provider.id === currentSettings.aiProvider ? 'true' : 'false'
+    );
+
+    const check = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    check.setAttribute('class', 'ai-mode-option-check');
+    check.setAttribute('viewBox', '0 0 24 24');
+    check.setAttribute('fill', 'none');
+    check.setAttribute('stroke', 'currentColor');
+    check.setAttribute('stroke-width', '2.5');
+    check.setAttribute('stroke-linecap', 'round');
+    check.setAttribute('stroke-linejoin', 'round');
+    check.setAttribute('aria-hidden', 'true');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', 'M20 6 9 17l-5-5');
+    check.append(path);
+
+    const text = document.createElement('span');
+    text.className = 'ai-mode-option-text';
+    text.textContent = provider.name;
+
+    li.append(text, check);
+    li.addEventListener('mouseenter', () => {
+      aiMenuActiveIndex = idx;
+      syncAiMenuActiveVisual();
+    });
+    li.addEventListener('mousedown', event => {
+      event.preventDefault();
+      selectAiProviderFromMenu(provider.id);
+    });
+    fragment.append(li);
+  });
+
+  aiModeMenu.replaceChildren(fragment);
+  aiModeMenu.hidden = false;
+  syncAiMenuPosition();
+  triggerBtn.setAttribute('aria-expanded', 'true');
+  aiMenuActiveIndex = Math.max(
+    0,
+    aiMenuProviders.findIndex(provider => provider.id === currentSettings.aiProvider)
+  );
+  syncAiMenuActiveVisual();
+}
+
 function getSearchPlaceholder(settings) {
+  if (aiModeActive && settings.showAiMode) {
+    const provider = getSelectedAiProvider(settings);
+    if (provider) {
+      return t('ask_ai', 'Ask $1', [provider.name]);
+    }
+  }
   const defaultLabel = t('search_label', 'Search the web');
   if (settings.searchEngine === 'chrome_default') {
     return defaultLabel;
@@ -1698,6 +2124,170 @@ function getSearchPlaceholder(settings) {
   if (!engine) return defaultLabel;
   const engineName = t(engine.nameKey, engine.fallbackName);
   return t('search_with', 'Search $1', [engineName]);
+}
+
+function syncSearchInputLayout(settings = currentSettings) {
+  const inAi = aiModeActive && settings.showAiMode && settings.showSearch;
+  const expanded = inAi && searchInput.value.length > 0;
+  const wasExpanded = searchBoxWrap.classList.contains('is-ai-expanded');
+
+  if (wasExpanded !== expanded && !aiModeMenu.hidden) {
+    closeAiModeMenu();
+  }
+
+  searchBoxWrap.classList.toggle('is-ai-expanded', expanded);
+  aiInlinePickerBtn.hidden = !(inAi && !expanded);
+  aiComposerBar.hidden = !expanded;
+  aiSendBtn.disabled = searchInput.value.trim().length === 0;
+
+  if (expanded) {
+    searchInput.style.height = 'auto';
+    const minHeight = 72;
+    const maxHeight = 216;
+    const nextHeight = Math.min(maxHeight, Math.max(minHeight, searchInput.scrollHeight));
+    searchInput.style.height = `${nextHeight}px`;
+  } else {
+    searchInput.style.height = '';
+  }
+
+  if (!aiModeMenu.hidden) {
+    syncAiMenuPosition();
+  }
+}
+
+function syncAiModeUi(settings) {
+  if (!settings.showSearch || !settings.showAiMode) {
+    aiModeActive = false;
+    closeAiModeMenu();
+    searchBoxWrap.classList.remove('is-ai-mode', 'is-ai-expanded');
+    searchModeBtn.setAttribute('aria-hidden', 'true');
+    searchModeBtn.setAttribute('aria-pressed', 'false');
+    searchModeBtn.tabIndex = -1;
+    searchModeBtn.removeAttribute('title');
+    searchModeBtn.removeAttribute('aria-label');
+    aiInlinePickerBtn.hidden = true;
+    aiComposerBar.hidden = true;
+    searchInput.style.height = '';
+  } else {
+    const activeProviders = getActiveAiProviders(settings);
+    const provider = getSelectedAiProvider(settings);
+    const canSwitch = activeProviders.length > 1;
+    const modeLabel = aiModeActive
+      ? t('ai_switch_to_search', 'Switch to web search')
+      : t('ai_switch_to_ai', 'Switch to AI mode');
+
+    searchModeBtn.removeAttribute('aria-hidden');
+    searchModeBtn.tabIndex = 0;
+    searchModeBtn.setAttribute('aria-pressed', aiModeActive ? 'true' : 'false');
+    searchModeBtn.setAttribute('aria-label', modeLabel);
+    searchModeBtn.title = modeLabel;
+    searchBoxWrap.classList.toggle('is-ai-mode', aiModeActive);
+
+    const inlineLabel = provider ? provider.shortName : '';
+    const footerLabel = provider ? provider.name : '';
+    aiInlinePickerBtn.querySelector('.ai-picker-label').textContent = inlineLabel;
+    aiFooterPickerBtn.querySelector('.ai-picker-label').textContent = footerLabel;
+    aiInlinePickerBtn.disabled = !canSwitch;
+    aiFooterPickerBtn.disabled = !canSwitch;
+    aiInlinePickerBtn.title = footerLabel;
+    aiFooterPickerBtn.title = footerLabel;
+
+    if (!aiModeActive) {
+      closeAiModeMenu();
+    }
+    syncSearchInputLayout(settings);
+  }
+
+  const searchLabel = getSearchPlaceholder(settings);
+  searchInput.placeholder = searchLabel;
+  searchInput.setAttribute('aria-label', searchLabel);
+}
+
+function renderAiDrawerControls(settings) {
+  const totalActive = settings.enabledAiProviders.length + settings.customAiProviders.length;
+
+  aiServicesSelect.setSelection(settings.enabledAiProviders, {
+    lockLast: totalActive <= 1,
+  });
+
+  // Custom AI providers list
+  aiCustomList.hidden = settings.customAiProviders.length === 0;
+  const customFrag = document.createDocumentFragment();
+  for (const item of settings.customAiProviders) {
+    const row = document.createElement('div');
+    row.className = 'ai-custom-item';
+
+    const meta = document.createElement('div');
+    meta.className = 'ai-custom-meta';
+    const nameEl = document.createElement('span');
+    nameEl.className = 'ai-custom-name';
+    nameEl.textContent = item.name;
+    const hostEl = document.createElement('span');
+    hostEl.className = 'ai-custom-host';
+    hostEl.textContent = item.host || item.url;
+    meta.append(nameEl, hostEl);
+
+    const actions = document.createElement('div');
+    actions.className = 'ai-custom-actions';
+
+    const editBtn = document.createElement('button');
+    editBtn.type = 'button';
+    editBtn.className = 'ai-custom-icon-btn';
+    editBtn.setAttribute('aria-label', t('edit_custom_ai', 'Edit custom AI'));
+    editBtn.title = t('edit_custom_ai', 'Edit custom AI');
+    editBtn.innerHTML =
+      '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+    editBtn.addEventListener('click', () => openAiDialog(item));
+
+    const removeBtn = document.createElement('button');
+    removeBtn.type = 'button';
+    removeBtn.className = 'ai-custom-icon-btn ai-custom-icon-btn-danger';
+    removeBtn.setAttribute('aria-label', t('remove_shortcut', 'Remove'));
+    removeBtn.title = t('remove_shortcut', 'Remove');
+    removeBtn.disabled = totalActive <= 1;
+    removeBtn.innerHTML =
+      '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
+    removeBtn.addEventListener('click', () => {
+      if (currentSettings.enabledAiProviders.length + currentSettings.customAiProviders.length <= 1) {
+        return;
+      }
+      const prevList = [...currentSettings.customAiProviders];
+      const nextList = prevList.filter(entry => entry.id !== item.id);
+      updateSettings({ customAiProviders: nextList }, { immediate: true });
+      showToast(t('ai_removed', 'AI service removed'), () => {
+        updateSettings({ customAiProviders: prevList }, { immediate: true });
+      });
+    });
+
+    actions.append(editBtn, removeBtn);
+    row.append(meta, actions);
+    customFrag.append(row);
+  }
+  aiCustomList.replaceChildren(customFrag);
+  drawerAddAiBtn.disabled = settings.customAiProviders.length >= 20;
+}
+
+function openAiDialog(provider = null) {
+  editingAiProviderId = provider ? provider.id : null;
+  aiDialogTitle.textContent = provider
+    ? t('edit_custom_ai', 'Edit custom AI')
+    : t('add_custom_ai', 'Add custom AI');
+  aiNameInput.value = provider ? provider.name : '';
+  aiUrlInput.value = provider ? provider.url : '';
+  aiDialogError.textContent = '';
+
+  if (!aiDialog.open) {
+    aiDialog.showModal();
+  }
+  aiUrlInput.focus();
+}
+
+function closeAiDialog() {
+  editingAiProviderId = null;
+  aiDialogError.textContent = '';
+  if (aiDialog.open) {
+    aiDialog.close();
+  }
 }
 
 function syncColorPickerControls(hex) {
@@ -1801,13 +2391,18 @@ function syncUiFromSettings(settings) {
     closeSuggestions();
   }
 
-  const searchLabel = getSearchPlaceholder(settings);
-  searchInput.placeholder = searchLabel;
-  searchInput.setAttribute('aria-label', searchLabel);
+  // AI mode controls
+  showAiToggle.checked = settings.showAiMode;
+  aiControls.hidden = !settings.showAiMode;
+  if (settings.showAiMode) {
+    renderAiDrawerControls(settings);
+  }
+  syncAiModeUi(settings);
 
   // Shortcuts controls & grid
   showShortcutsToggle.checked = settings.showShortcuts;
   shortcutsControls.hidden = !settings.showShortcuts;
+  shortcutsNewTabToggle.checked = settings.shortcutsOpenInNewTab;
   if (document.activeElement !== maxShortcutsInput) {
     maxShortcutsInput.value = String(settings.maxShortcuts);
   }
@@ -2112,6 +2707,156 @@ suggestionGrantBtn.addEventListener('click', async () => {
   }
 });
 
+// AI mode drawer, dialog & searchbox handlers
+showAiToggle.addEventListener('change', () => {
+  searchStatus.textContent = '';
+  if (!showAiToggle.checked) {
+    aiModeActive = false;
+    closeAiModeMenu();
+    if (searchInput.value.includes('\n')) {
+      searchInput.value = searchInput.value.replace(/\s*\r?\n\s*/g, ' ');
+    }
+  }
+  updateSettings({ showAiMode: showAiToggle.checked }, { immediate: true });
+});
+
+drawerAddAiBtn.addEventListener('click', () => {
+  openAiDialog(null);
+});
+
+aiDialogCloseBtn.addEventListener('click', closeAiDialog);
+aiDialogCancelBtn.addEventListener('click', closeAiDialog);
+aiDialog.addEventListener('close', () => {
+  editingAiProviderId = null;
+  aiDialogError.textContent = '';
+});
+
+aiDialog.addEventListener('click', event => {
+  if (event.target !== aiDialog) return;
+  const rect = aiDialog.getBoundingClientRect();
+  const clickedInside =
+    event.clientX >= rect.left &&
+    event.clientX <= rect.right &&
+    event.clientY >= rect.top &&
+    event.clientY <= rect.bottom;
+  if (!clickedInside) {
+    closeAiDialog();
+  }
+});
+
+aiDialogForm.addEventListener('submit', event => {
+  event.preventDefault();
+  const check = THEME.validateQueryUrlTemplate(aiUrlInput.value);
+  if (!check.valid) {
+    aiDialogError.textContent = t(
+      'custom_search_error',
+      'Enter a valid http(s) URL containing %s.'
+    );
+    aiUrlInput.focus();
+    return;
+  }
+
+  const rawName = aiNameInput.value.trim();
+  const name = (rawName || check.host.replace(/^www\./, '')).slice(0, 40);
+  const nextList = [...currentSettings.customAiProviders];
+
+  if (editingAiProviderId) {
+    const idx = nextList.findIndex(item => item.id === editingAiProviderId);
+    if (idx !== -1) {
+      nextList[idx] = { ...nextList[idx], name, url: check.template, host: check.host };
+    }
+  } else {
+    nextList.push({
+      id: generateCustomAiId(),
+      name,
+      url: check.template,
+      host: check.host,
+    });
+  }
+
+  updateSettings({ customAiProviders: nextList }, { immediate: true });
+  closeAiDialog();
+});
+
+searchModeBtn.addEventListener('click', () => {
+  if (!currentSettings.showAiMode) return;
+  closeAiModeMenu();
+  searchStatus.textContent = '';
+  aiModeActive = !aiModeActive;
+  if (aiModeActive) {
+    cancelPendingSuggestionFetch();
+    closeSuggestions();
+  } else if (searchInput.value.includes('\n')) {
+    searchInput.value = searchInput.value.replace(/\s*\r?\n\s*/g, ' ');
+  }
+  syncAiModeUi(currentSettings);
+  searchInput.focus();
+});
+
+function handleAiPickerClick(btn, event) {
+  event.stopPropagation();
+  if (btn.disabled) return;
+  if (!aiModeMenu.hidden && activeAiPickerBtn === btn) {
+    closeAiModeMenu();
+  } else {
+    openAiModeMenu(btn);
+  }
+}
+
+function handleAiPickerKeydown(btn, event) {
+  if (btn.disabled) return;
+  const isOpen = !aiModeMenu.hidden && activeAiPickerBtn === btn;
+  if (event.key === 'ArrowDown') {
+    event.preventDefault();
+    if (!isOpen) {
+      openAiModeMenu(btn);
+    } else if (aiMenuProviders.length) {
+      aiMenuActiveIndex = (aiMenuActiveIndex + 1) % aiMenuProviders.length;
+      syncAiMenuActiveVisual();
+    }
+  } else if (event.key === 'ArrowUp') {
+    event.preventDefault();
+    if (!isOpen) {
+      openAiModeMenu(btn);
+    } else if (aiMenuProviders.length) {
+      aiMenuActiveIndex =
+        (aiMenuActiveIndex - 1 + aiMenuProviders.length) % aiMenuProviders.length;
+      syncAiMenuActiveVisual();
+    }
+  } else if (event.key === 'Home' && isOpen && aiMenuProviders.length) {
+    event.preventDefault();
+    aiMenuActiveIndex = 0;
+    syncAiMenuActiveVisual();
+  } else if (event.key === 'End' && isOpen && aiMenuProviders.length) {
+    event.preventDefault();
+    aiMenuActiveIndex = aiMenuProviders.length - 1;
+    syncAiMenuActiveVisual();
+  } else if ((event.key === 'Enter' || event.key === ' ') && isOpen) {
+    event.preventDefault();
+    const chosen = aiMenuProviders[aiMenuActiveIndex];
+    if (chosen) {
+      selectAiProviderFromMenu(chosen.id);
+    } else {
+      closeAiModeMenu({ restoreFocus: true });
+    }
+  } else if (event.key === 'Escape' && isOpen) {
+    event.preventDefault();
+    event.stopPropagation();
+    closeAiModeMenu({ restoreFocus: true });
+  } else if (event.key === 'Tab' && isOpen) {
+    closeAiModeMenu();
+  }
+}
+
+aiInlinePickerBtn.addEventListener('click', event => handleAiPickerClick(aiInlinePickerBtn, event));
+aiFooterPickerBtn.addEventListener('click', event => handleAiPickerClick(aiFooterPickerBtn, event));
+aiInlinePickerBtn.addEventListener('keydown', event =>
+  handleAiPickerKeydown(aiInlinePickerBtn, event)
+);
+aiFooterPickerBtn.addEventListener('keydown', event =>
+  handleAiPickerKeydown(aiFooterPickerBtn, event)
+);
+
 // Shortcuts controls & modal/menu handlers
 showShortcutsToggle.addEventListener('change', async () => {
   shortcutsPermError.textContent = '';
@@ -2215,6 +2960,10 @@ fillTopSitesToggle.addEventListener('change', async () => {
       'Permission was not granted.'
     );
   }
+});
+
+shortcutsNewTabToggle.addEventListener('change', () => {
+  updateSettings({ shortcutsOpenInNewTab: shortcutsNewTabToggle.checked }, { immediate: true });
 });
 
 drawerAddShortcutBtn.addEventListener('click', () => {
@@ -2379,6 +3128,14 @@ document.addEventListener('click', event => {
   if (!searchSuggestionsList.hidden && !searchBoxWrap.contains(event.target)) {
     closeSuggestions();
   }
+  if (
+    !aiModeMenu.hidden &&
+    !aiModeMenu.contains(event.target) &&
+    !aiInlinePickerBtn.contains(event.target) &&
+    !aiFooterPickerBtn.contains(event.target)
+  ) {
+    closeAiModeMenu();
+  }
   for (const instance of fusedSelectInstances) {
     if (instance.isOpen() && !instance.anchorEl.contains(event.target)) {
       instance.close();
@@ -2391,6 +3148,8 @@ document.addEventListener('keydown', event => {
     const trigger = activeMenuContext?.triggerBtn;
     closeShortcutMenu();
     trigger?.focus();
+  } else if (event.key === 'Escape' && !aiModeMenu.hidden) {
+    closeAiModeMenu({ restoreFocus: true });
   }
 });
 
@@ -2405,6 +3164,8 @@ resetAllBtn.addEventListener('click', async () => {
   shortcutsPermError.textContent = '';
   searchStatus.textContent = '';
   colorPickerCard.hidden = true;
+  aiModeActive = false;
+  closeAiModeMenu();
   closeShortcutMenu();
   hideToast();
   cancelPendingSuggestionFetch();
@@ -2419,6 +3180,8 @@ resetAllBtn.addEventListener('click', async () => {
   await revokeAllOptionalPermissions();
   const defaults = {
     ...THEME.DEFAULT_SETTINGS,
+    enabledAiProviders: [...THEME.DEFAULT_ENABLED_AI_PROVIDERS],
+    customAiProviders: [],
     customShortcuts: [],
     hiddenTopSites: [],
   };
@@ -2430,6 +3193,7 @@ resetAllBtn.addEventListener('click', async () => {
 
 // Customize drawer modal open/close/toggle + backdrop light-dismiss
 function openDrawer() {
+  closeAiModeMenu();
   if (!drawer.open) {
     drawer.showModal();
   }
@@ -2485,11 +3249,16 @@ searchInput.addEventListener('compositionstart', () => {
 searchInput.addEventListener('compositionend', () => {
   isComposing = false;
   originalTypedQuery = searchInput.value;
+  syncSearchInputLayout(currentSettings);
   scheduleSuggestionFetch(searchInput.value);
 });
 
 searchInput.addEventListener('input', () => {
   searchStatus.textContent = '';
+  if (!aiModeActive && searchInput.value.includes('\n')) {
+    searchInput.value = searchInput.value.replace(/\s*\r?\n\s*/g, ' ');
+  }
+  syncSearchInputLayout(currentSettings);
   if (isComposing) return;
   originalTypedQuery = searchInput.value;
   highlightedSuggestionIndex = -1;
@@ -2497,6 +3266,7 @@ searchInput.addEventListener('input', () => {
 });
 
 searchInput.addEventListener('focus', () => {
+  closeAiModeMenu();
   warmSuggestionConnection(currentSettings);
   if (searchInput.value.trim() && !isComposing) {
     scheduleSuggestionFetch(searchInput.value);
@@ -2505,6 +3275,16 @@ searchInput.addEventListener('focus', () => {
 
 searchInput.addEventListener('keydown', event => {
   if (isComposing || event.isComposing) return;
+
+  if (event.key === 'Enter') {
+    if (aiModeActive && currentSettings.showAiMode && event.shiftKey) {
+      return;
+    }
+    event.preventDefault();
+    searchForm.requestSubmit();
+    return;
+  }
+
   if (searchSuggestionsList.hidden || activeSuggestions.length === 0) return;
 
   if (event.key === 'ArrowDown') {
@@ -2542,7 +3322,10 @@ searchForm.addEventListener('submit', async event => {
 
   isSearching = true;
   try {
-    const targetUrl = buildSearchTargetUrl(currentSettings, text);
+    const targetUrl =
+      aiModeActive && currentSettings.showAiMode
+        ? buildAiTargetUrl(currentSettings, text)
+        : buildSearchTargetUrl(currentSettings, text);
     if (targetUrl) {
       window.location.assign(targetUrl);
     } else {
@@ -2646,6 +3429,7 @@ async function init() {
   renderSwatchGrid();
   renderSearchEngineOptions();
   renderSuggestionSourceOptions();
+  renderAiServiceOptions();
   syncUiFromSettings(currentSettings);
 
   const [stored] = await Promise.all([
