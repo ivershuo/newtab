@@ -9,10 +9,10 @@ on:
       publish_mode:
         description: 'Chrome Web Store publish mode'
         type: choice
-        default: publish
+        default: draft
         options:
-          - publish
           - draft
+          - publish
       publish_type:
         description: 'Chrome Web Store publish type (when publish_mode=publish)'
         type: choice
@@ -193,7 +193,7 @@ jobs:
           CWS_PUBLISHER_ID: ${{ vars.CWS_PUBLISHER_ID }}
           CWS_ITEM_ID: ${{ vars.CWS_ITEM_ID || 'dpfockjhbablbklnkdbkafiecglnaile' }}
           CWS_ZIP_PATH: dist/${{ needs.package.outputs.zip_name }}
-          CWS_PUBLISH_MODE: ${{ inputs.publish_mode || vars.CWS_AUTO_PUBLISH || 'publish' }}
+          CWS_PUBLISH_MODE: ${{ inputs.publish_mode || 'draft' }}
           CWS_PUBLISH_TYPE: ${{ inputs.publish_type || vars.CWS_PUBLISH_TYPE || 'DEFAULT_PUBLISH' }}
           CWS_ACCESS_TOKEN: ${{ steps.auth_wif.outputs.access_token || steps.auth_sa.outputs.access_token }}
           CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
