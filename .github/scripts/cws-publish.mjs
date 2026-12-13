@@ -8,22 +8,26 @@
  *   CWS_ITEM_ID            Chrome Web Store Extension Item ID
  *   CWS_ZIP_PATH           Path to the packaged .zip file
  *
- * Auth env (either CWS_ACCESS_TOKEN or OAuth2 client credentials):
- *   CWS_ACCESS_TOKEN       OAuth2 bearer token (e.g. from google-github-actions/auth)
+ * Auth env (one of CWS_ACCESS_TOKEN, CWS_SERVICE_ACCOUNT_JSON, or OAuth2 client credentials):
+ *   CWS_ACCESS_TOKEN         OAuth2 bearer token (e.g. from google-github-actions/auth OIDC)
  *   - or -
- *   CWS_CLIENT_ID          Google OAuth2 Client ID
- *   CWS_CLIENT_SECRET      Google OAuth2 Client Secret
- *   CWS_REFRESH_TOKEN      Google OAuth2 Refresh Token
+ *   CWS_SERVICE_ACCOUNT_JSON Google Service Account JSON key (direct RS256 JWT exchange; no IAM roles needed)
+ *   - or -
+ *   CWS_CLIENT_ID            Google OAuth2 Client ID
+ *   CWS_CLIENT_SECRET        Google OAuth2 Client Secret
+ *   CWS_REFRESH_TOKEN        Google OAuth2 Refresh Token
  *
  * Optional env:
  *   CWS_PUBLISH_MODE       'publish' (default) | 'draft'
  *   CWS_PUBLISH_TYPE       'DEFAULT_PUBLISH' (default) | 'STAGED_PUBLISH'
  */
 
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
 const API_BASE = 'https://chromewebstore.googleapis.com';
+const CWS_SCOPE = 'https://www.googleapis.com/auth/chromewebstore';
 const POLL_INTERVAL_MS = 5000;
 const POLL_TIMEOUT_MS = 120000;
 
@@ -41,9 +45,75 @@ function appendStepSummary(markdown) {
   fs.appendFileSync(summaryPath, `${markdown}\n`, 'utf8');
 }
 
+function base64UrlEncode(input) {
+  return Buffer.from(input)
+    .toString('base64')
+    .replaceAll('+', '-')
+    .replaceAll('/', '_')
+    .replace(/=+$/g, '');
+}
+
+async function exchangeServiceAccountJson(rawJson) {
+  let creds;
+  try {
+    creds = JSON.parse(rawJson);
+  } catch (err) {
+    throw new Error(`Invalid CWS_SERVICE_ACCOUNT_JSON (not valid JSON): ${err.message}`);
+  }
+
+  const clientEmail = (creds.client_email || '').trim();
+  const privateKey = creds.private_key || '';
+  const tokenUri = (creds.token_uri || 'https://oauth2.googleapis.com/token').trim();
+
+  if (!clientEmail || !privateKey) {
+    throw new Error('CWS_SERVICE_ACCOUNT_JSON is missing client_email or private_key.');
+  }
+
+  const now = Math.floor(Date.now() / 1000);
+  const header = base64UrlEncode(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+  const payload = base64UrlEncode(
+    JSON.stringify({
+      iss: clientEmail,
+      scope: CWS_SCOPE,
+      aud: tokenUri,
+      iat: now,
+      exp: now + 3600,
+    })
+  );
+
+  const signingInput = `${header}.${payload}`;
+  const signer = crypto.createSign('RSA-SHA256');
+  signer.update(signingInput);
+  signer.end();
+  const signature = base64UrlEncode(signer.sign(privateKey));
+  const assertion = `${signingInput}.${signature}`;
+
+  const body = new URLSearchParams({
+    grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+    assertion,
+  });
+
+  const res = await fetch(tokenUri, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body,
+  });
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.access_token) {
+    throw new Error(
+      `Failed to exchange Service Account JWT for access token (${res.status}): ${JSON.stringify(data)}`
+    );
+  }
+  return data.access_token;
+}
+
 async function resolveAccessToken() {
   const direct = (process.env.CWS_ACCESS_TOKEN || '').trim();
   if (direct) return direct;
+
+  const saJson = (process.env.CWS_SERVICE_ACCOUNT_JSON || '').trim();
+  if (saJson) return exchangeServiceAccountJson(saJson);
 
   const clientId = (process.env.CWS_CLIENT_ID || '').trim();
   const clientSecret = (process.env.CWS_CLIENT_SECRET || '').trim();
@@ -51,7 +121,7 @@ async function resolveAccessToken() {
 
   if (!clientId || !clientSecret || !refreshToken) {
     throw new Error(
-      'Missing authentication credentials: provide CWS_ACCESS_TOKEN or (CWS_CLIENT_ID, CWS_CLIENT_SECRET, CWS_REFRESH_TOKEN).'
+      'Missing authentication credentials: provide CWS_ACCESS_TOKEN, CWS_SERVICE_ACCOUNT_JSON, or (CWS_CLIENT_ID, CWS_CLIENT_SECRET, CWS_REFRESH_TOKEN).'
     );
   }
 

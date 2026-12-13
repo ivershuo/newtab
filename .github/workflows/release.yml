@@ -170,17 +170,6 @@ jobs:
           create_credentials_file: false
           export_environment_variables: false
 
-      - name: Authenticate via Service Account JSON
-        id: auth_sa
-        if: steps.cws_cfg.outputs.auth_mode == 'sa_json'
-        uses: google-github-actions/auth@v2
-        with:
-          credentials_json: ${{ secrets.CWS_SERVICE_ACCOUNT_JSON }}
-          token_format: access_token
-          access_token_scopes: https://www.googleapis.com/auth/chromewebstore
-          create_credentials_file: false
-          export_environment_variables: false
-
       - name: Setup Node.js
         if: steps.cws_cfg.outputs.enabled == 'true'
         uses: actions/setup-node@v4
@@ -195,7 +184,8 @@ jobs:
           CWS_ZIP_PATH: dist/${{ needs.package.outputs.zip_name }}
           CWS_PUBLISH_MODE: ${{ inputs.publish_mode || 'draft' }}
           CWS_PUBLISH_TYPE: ${{ inputs.publish_type || vars.CWS_PUBLISH_TYPE || 'DEFAULT_PUBLISH' }}
-          CWS_ACCESS_TOKEN: ${{ steps.auth_wif.outputs.access_token || steps.auth_sa.outputs.access_token }}
+          CWS_ACCESS_TOKEN: ${{ steps.auth_wif.outputs.access_token }}
+          CWS_SERVICE_ACCOUNT_JSON: ${{ secrets.CWS_SERVICE_ACCOUNT_JSON }}
           CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
           CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
           CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
