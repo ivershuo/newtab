@@ -1,9 +1,12 @@
 {
   "name": {
+    "message": "NilTab — 极简新标签页"
+  },
+  "page_title": {
     "message": "新标签页"
   },
   "description": {
-    "message": "极简私密的新标签页：支持原生主题、壁纸模糊、极简时钟、内嵌 AI 模式、搜索联想与快捷方式，也可一键纯空白。"
+    "message": "安静、私密的极简新标签页——默认零干扰，按需定制，也可纯粹空白。"
   },
   "search_language": {
     "message": "zh-CN"

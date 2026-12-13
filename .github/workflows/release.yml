@@ -4,33 +4,71 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+    inputs:
+      publish_mode:
+        description: 'Chrome Web Store publish mode'
+        type: choice
+        default: publish
+        options:
+          - publish
+          - draft
+      publish_type:
+        description: 'Chrome Web Store publish type (when publish_mode=publish)'
+        type: choice
+        default: DEFAULT_PUBLISH
+        options:
+          - DEFAULT_PUBLISH
+          - STAGED_PUBLISH
 
 permissions:
   contents: write
 
 jobs:
-  release:
-    name: Build & Publish Release
+  package:
+    name: Validate & Package Extension
     runs-on: ubuntu-latest
+    outputs:
+      zip_name: ${{ steps.meta.outputs.zip_name }}
+      manifest_version: ${{ steps.meta.outputs.manifest_version }}
+      is_tag: ${{ steps.meta.outputs.is_tag }}
+      is_prerelease: ${{ steps.meta.outputs.is_prerelease }}
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Validate manifest.json
+      - name: Validate manifest.json & resolve version
+        id: meta
         run: |
           jq empty manifest.json
           MANIFEST_VERSION=$(jq -r '.version' manifest.json)
-          TAG_VERSION="${GITHUB_REF_NAME#v}"
-          TAG_BASE_VERSION="${TAG_VERSION%%-*}"
-          echo "Tag: ${GITHUB_REF_NAME} (manifest version: ${MANIFEST_VERSION})"
-          if [ "${MANIFEST_VERSION}" != "${TAG_BASE_VERSION}" ]; then
-            echo "::warning::manifest.json version (${MANIFEST_VERSION}) does not match tag (${GITHUB_REF_NAME})"
+          echo "manifest_version=${MANIFEST_VERSION}" >> "$GITHUB_OUTPUT"
+
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            TAG_NAME="${GITHUB_REF_NAME}"
+            TAG_VERSION="${TAG_NAME#v}"
+            TAG_BASE_VERSION="${TAG_VERSION%%-*}"
+            echo "Tag: ${TAG_NAME} (manifest version: ${MANIFEST_VERSION})"
+            if [ "${MANIFEST_VERSION}" != "${TAG_BASE_VERSION}" ]; then
+              echo "::warning::manifest.json version (${MANIFEST_VERSION}) does not match tag (${TAG_NAME})"
+            fi
+            echo "zip_name=newtab-${TAG_NAME}.zip" >> "$GITHUB_OUTPUT"
+            echo "is_tag=true" >> "$GITHUB_OUTPUT"
+            if [[ "${TAG_NAME}" == *-* ]]; then
+              echo "is_prerelease=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "is_prerelease=false" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "zip_name=newtab-v${MANIFEST_VERSION}.zip" >> "$GITHUB_OUTPUT"
+            echo "is_tag=false" >> "$GITHUB_OUTPUT"
+            echo "is_prerelease=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Package extension zip
         env:
-          ZIP_NAME: newtab-${{ github.ref_name }}.zip
+          ZIP_NAME: ${{ steps.meta.outputs.zip_name }}
         run: |
           mkdir -p dist
           zip -r "dist/${ZIP_NAME}" . \
@@ -45,12 +83,120 @@ jobs:
             -x '*.zip' '*.crx' '*.pem' \
             -x '.env' '.env.*' \
             -x '*.DS_Store' \
-            -x 'icons/icon.svg'
+            -x 'icons/*.svg'
           unzip -l "dist/${ZIP_NAME}"
 
+      - name: Upload extension artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: extension-package
+          path: dist/${{ steps.meta.outputs.zip_name }}
+          retention-days: 7
+
       - name: Create GitHub Release
+        if: steps.meta.outputs.is_tag == 'true'
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/newtab-${{ github.ref_name }}.zip
+          files: dist/${{ steps.meta.outputs.zip_name }}
           generate_release_notes: true
-          prerelease: ${{ contains(github.ref_name, '-') }}
+          prerelease: ${{ steps.meta.outputs.is_prerelease == 'true' }}
+
+  publish-cws:
+    name: Publish to Chrome Web Store
+    needs: package
+    if: needs.package.outputs.is_prerelease != 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check Chrome Web Store configuration
+        id: cws_cfg
+        env:
+          PUBLISHER_ID: ${{ vars.CWS_PUBLISHER_ID }}
+          WIF_PROVIDER: ${{ vars.CWS_WIF_PROVIDER }}
+          WIF_SA: ${{ vars.CWS_SERVICE_ACCOUNT }}
+          SA_JSON: ${{ secrets.CWS_SERVICE_ACCOUNT_JSON }}
+          OAUTH_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+          OAUTH_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          OAUTH_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+        run: |
+          if [ -z "${PUBLISHER_ID}" ]; then
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "auth_mode=none" >> "$GITHUB_OUTPUT"
+            echo "Skipping Chrome Web Store publish: repository variable CWS_PUBLISHER_ID is not set."
+            echo "### Chrome Web Store Publish Skipped" >> "$GITHUB_STEP_SUMMARY"
+            echo "Configure repository variable \`CWS_PUBLISHER_ID\` and Google Cloud credentials to enable automated publishing." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          if [ -n "${WIF_PROVIDER}" ] && [ -n "${WIF_SA}" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "auth_mode=wif" >> "$GITHUB_OUTPUT"
+          elif [ -n "${SA_JSON}" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "auth_mode=sa_json" >> "$GITHUB_OUTPUT"
+          elif [ -n "${OAUTH_CLIENT_ID}" ] && [ -n "${OAUTH_CLIENT_SECRET}" ] && [ -n "${OAUTH_REFRESH_TOKEN}" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "auth_mode=oauth" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "auth_mode=none" >> "$GITHUB_OUTPUT"
+            echo "Skipping Chrome Web Store publish: no authentication credentials configured."
+            echo "### Chrome Web Store Publish Skipped" >> "$GITHUB_STEP_SUMMARY"
+            echo "Configure OIDC (\`CWS_WIF_PROVIDER\` + \`CWS_SERVICE_ACCOUNT\`), \`CWS_SERVICE_ACCOUNT_JSON\`, or OAuth2 secrets to enable publishing." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Download extension artifact
+        if: steps.cws_cfg.outputs.enabled == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: extension-package
+          path: dist
+
+      - name: Authenticate via Google Cloud OIDC
+        id: auth_wif
+        if: steps.cws_cfg.outputs.auth_mode == 'wif'
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.CWS_WIF_PROVIDER }}
+          service_account: ${{ vars.CWS_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/chromewebstore
+          create_credentials_file: false
+          export_environment_variables: false
+
+      - name: Authenticate via Service Account JSON
+        id: auth_sa
+        if: steps.cws_cfg.outputs.auth_mode == 'sa_json'
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.CWS_SERVICE_ACCOUNT_JSON }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/chromewebstore
+          create_credentials_file: false
+          export_environment_variables: false
+
+      - name: Setup Node.js
+        if: steps.cws_cfg.outputs.enabled == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Upload & publish to Chrome Web Store (API v2)
+        if: steps.cws_cfg.outputs.enabled == 'true'
+        env:
+          CWS_PUBLISHER_ID: ${{ vars.CWS_PUBLISHER_ID }}
+          CWS_ITEM_ID: ${{ vars.CWS_ITEM_ID || 'dpfockjhbablbklnkdbkafiecglnaile' }}
+          CWS_ZIP_PATH: dist/${{ needs.package.outputs.zip_name }}
+          CWS_PUBLISH_MODE: ${{ inputs.publish_mode || vars.CWS_AUTO_PUBLISH || 'publish' }}
+          CWS_PUBLISH_TYPE: ${{ inputs.publish_type || vars.CWS_PUBLISH_TYPE || 'DEFAULT_PUBLISH' }}
+          CWS_ACCESS_TOKEN: ${{ steps.auth_wif.outputs.access_token || steps.auth_sa.outputs.access_token }}
+          CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+          CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+        run: node .github/scripts/cws-publish.mjs

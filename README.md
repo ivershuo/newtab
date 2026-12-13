@@ -1,6 +1,8 @@
-# New Tab
+# NilTab
 
-A clean, deeply customizable Manifest V3 Chrome New Tab extension — minimal by default, with optional themes, wallpapers, heading & minimal clock modes, search suggestions, AI mode, and website shortcuts.
+A quiet, local-first Manifest V3 Chrome New Tab extension — minimal by default, yours to shape on demand, or leave completely blank.
+
+![NilTab — Minimal Start Page](store-assets/promo-marquee-1400x560.png)
 
 ## Features
 
@@ -16,7 +18,7 @@ A clean, deeply customizable Manifest V3 Chrome New Tab extension — minimal by
 
 ### Chrome Web Store
 
-Install directly from the [Chrome Web Store](https://chromewebstore.google.com/detail/new-tab/dpfockjhbablbklnkdbkafiecglnaile).
+Install directly from the [Chrome Web Store](https://chromewebstore.google.com/detail/dpfockjhbablbklnkdbkafiecglnaile).
 
 ### Load Unpacked (Manual)
 
